@@ -320,7 +320,8 @@ int CLuaEngineDefs::EngineLoadCOL(lua_State* luaVM)
                 SString filePath;
 
                 // Is this a legal filepath?
-                if (bIsRawData || CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
+                if (bIsRawData || CResourceManager::ParseMajorRpMapPath(input, &filePath) ||
+                    CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
                 {
                     // Grab the resource root entity
                     CClientEntity* pRoot = pResource->GetResourceCOLModelRoot();
@@ -392,7 +393,8 @@ int CLuaEngineDefs::EngineLoadDFF(lua_State* luaVM)
 
                 SString filePath;
 
-                if (bIsRawData || CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
+                if (bIsRawData || CResourceManager::ParseMajorRpMapPath(input, &filePath) ||
+                    CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
                 {
                     // Grab the resource root entity
                     CClientEntity* pRoot = pResource->GetResourceDFFRoot();
@@ -466,7 +468,8 @@ int CLuaEngineDefs::EngineLoadTXD(lua_State* luaVM)
 
                 SString filePath;
 
-                if (bIsRawData || CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
+                if (bIsRawData || CResourceManager::ParseMajorRpMapPath(input, &filePath) ||
+                    CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
                 {
                     // Grab the resource root entity
                     CClientEntity* pRoot = pResource->GetResourceTXDRoot();
@@ -540,7 +543,8 @@ int CLuaEngineDefs::EngineLoadIFP(lua_State* luaVM)
                 SString filePath;
 
                 // Is this a legal filepath?
-                if (bIsRawData || CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
+                if (bIsRawData || CResourceManager::ParseMajorRpMapPath(input, &filePath) ||
+                    CResourceManager::ParseResourcePathInput(input, pResource, &filePath))
                 {
                     std::shared_ptr<CClientIFP> pIFP =
                         CIFPEngine::LoadIFP(pResource, m_pManager, std::move(blockName), bIsRawData, bIsRawData ? std::move(input) : std::move(filePath));
@@ -689,7 +693,8 @@ CClientIMG* CLuaEngineDefs::EngineLoadIMG(lua_State* const luaVM, std::string st
 
     std::string strFullPath;
 
-    if (CResourceManager::ParseResourcePathInput(strRelativeFilePath, pResource, &strFullPath))
+    if (CResourceManager::ParseMajorRpMapPath(strRelativeFilePath, &strFullPath) ||
+        CResourceManager::ParseResourcePathInput(strRelativeFilePath, pResource, &strFullPath))
     {
         // Grab the resource root entity
         CClientEntity* pRoot = pResource->GetResourceIMGRoot();

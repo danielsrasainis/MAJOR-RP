@@ -235,6 +235,24 @@ bool CResourceManager::ParseMajorRpBuiltinPath(const std::string& strInput, std:
     return true;
 }
 
+bool CResourceManager::ParseMajorRpMapPath(const std::string& strInput, std::string* pStrPath)
+{
+    const char   szPrefix[] = ":mrpmaps/";
+    const size_t uiPrefix = sizeof(szPrefix) - 1;
+    SString      strFile = SString(strInput).Replace("\\", "/");
+    if (strFile.length() <= uiPrefix || !SString(strFile.substr(0, uiPrefix)).CompareI(szPrefix))
+        return false;
+    strFile = strFile.substr(uiPrefix);
+    if (!IsValidFilePath(strFile.c_str()) || strFile.find('/') == std::string::npos)
+        return false;
+    const SString strExt = ExtractExtension(strFile).ToLower();
+    if (strExt != "dff" && strExt != "txd" && strExt != "col" && strExt != "img" && strExt != "ifp")
+        return false;
+    if (pStrPath)
+        *pStrPath = CalcMTASAPath(PathJoin("maps", strFile.Replace("/", "\\")));
+    return true;
+}
+
 // When a resource file is created
 void CResourceManager::OnAddResourceFile(CDownloadableResource* pResourceFile)
 {
