@@ -119,6 +119,17 @@ void CDiscordRichPresence::UpdatePresence()
     discordPresence.smallImageKey = m_strDiscordAppAssetSmall.c_str();
     discordPresence.smallImageText = m_strDiscordAppAssetSmallText.c_str();
 
+#if MAJORRP_DISCORD_FIXED_TEXT
+    // MAJOR RP: own texts only; stock MTA states, server names and timers never reach Discord
+    static const time_t majorRpGameStart = time(nullptr);
+    const bool          bMajorRpInGame = CCore::GetSingleton().IsConnected();
+    discordPresence.state = !m_strDiscordAppCustomState.empty() ? m_strDiscordAppCustomState.c_str()
+                            : bMajorRpInGame                    ? MAJORRP_DISCORD_STATE_GAME
+                                                                : MAJORRP_DISCORD_STATE_MENU;
+    discordPresence.details = !m_strDiscordAppCustomDetails.empty() ? m_strDiscordAppCustomDetails.c_str() : MAJORRP_DISCORD_DETAILS;
+    discordPresence.startTimestamp = majorRpGameStart;  // elapsed time since the game was started
+    discordPresence.endTimestamp = 0;
+#else
     discordPresence.state =
         (!m_strDiscordAppCustomState.empty() || !m_bDisallowCustomDetails) ? m_strDiscordAppCustomState.c_str() : m_strDiscordAppState.c_str();
 
@@ -126,6 +137,7 @@ void CDiscordRichPresence::UpdatePresence()
         (!m_strDiscordAppCustomDetails.empty() || !m_bDisallowCustomDetails) ? m_strDiscordAppCustomDetails.c_str() : m_strDiscordAppDetails.c_str();
     discordPresence.startTimestamp = m_uiDiscordAppStart;
     discordPresence.endTimestamp = m_uiDiscordAppEnd;
+#endif
     discordPresence.instance = 0;
 
     DiscordButton buttons[2]{0};
@@ -141,6 +153,16 @@ void CDiscordRichPresence::UpdatePresence()
 
     discordPresence.partySize = (m_bDisallowCustomDetails) ? m_iPlayersCount : m_iPartySize;
     discordPresence.partyMax = (m_bDisallowCustomDetails) ? m_iMaxPlayers : m_iPartyMax;
+#if MAJORRP_DISCORD_FIXED_TEXT
+    // MAJOR RP: online players while in game, nothing in the menu
+    if (!bMajorRpInGame)
+        discordPresence.partySize = discordPresence.partyMax = 0;
+    else if (!discordPresence.partyMax)
+    {
+        discordPresence.partySize = m_iPlayersCount;
+        discordPresence.partyMax = m_iMaxPlayers;
+    }
+#endif
 
     Discord_UpdatePresence(&discordPresence);
     m_bUpdateRichPresence = false;
