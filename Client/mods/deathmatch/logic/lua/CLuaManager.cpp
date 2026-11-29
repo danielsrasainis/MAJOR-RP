@@ -214,6 +214,7 @@ void CLuaManager::LoadCFunctions()
         {"removeCommandHandler", CLuaFunctionDefs::RemoveCommandHandler},
         {"executeCommandHandler", CLuaFunctionDefs::ExecuteCommandHandler},
         {"getCommandHandlers", CLuaFunctionDefs::GetCommandHandlers},
+        {"executeConsoleCommand", CLuaFunctionDefs::ExecuteConsoleCommand},  // MAJOR RP
 
         // Utility
         {"getNetworkUsageData", CLuaFunctionDefs::GetNetworkUsageData},

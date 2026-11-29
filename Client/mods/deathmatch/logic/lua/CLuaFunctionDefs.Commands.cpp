@@ -104,6 +104,44 @@ int CLuaFunctionDefs::ExecuteCommandHandler(lua_State* luaVM)
     return 1;
 }
 
+// MAJOR RP: bool executeConsoleCommand ( string command, [ string args ] )
+// Runs one of MTA's own console commands (as if typed in F8), so the server's own chatbox
+// (chat-system) can handle "/debugscript 3" and the like. Only the commands listed here:
+// nothing that connects, disconnects or quits (that would unload the calling script).
+int CLuaFunctionDefs::ExecuteConsoleCommand(lua_State* luaVM)
+{
+    SString strCommand;
+    SString strArgs;
+
+    CScriptArgReader argStream(luaVM);
+    argStream.ReadString(strCommand);
+    argStream.ReadString(strArgs, "");
+
+    if (argStream.HasErrors())
+    {
+        m_pScriptDebugging->LogCustom(luaVM, argStream.GetFullErrorMessage());
+        lua_pushboolean(luaVM, false);
+        return 1;
+    }
+
+    static const char* const szAllowed[] = {"debugscript", "cleardebug",      "showframegraph", "showmemstat", "ver", "sver",
+                                            "screenshot",  "fpslimit",        "bind",           "unbind",      "copygtacontrols"};
+    bool bAllowed = false;
+    for (const char* szName : szAllowed)
+        if (strCommand.CompareI(szName))
+            bAllowed = true;
+
+    if (!bAllowed || strArgs.length() > 200)
+    {
+        lua_pushboolean(luaVM, false);
+        return 1;
+    }
+
+    // Same path as the F8 console: core commands / cvars first, otherwise it goes to the server
+    lua_pushboolean(luaVM, g_pCore->GetCommands()->Execute(*strCommand, *strArgs, true, false));
+    return 1;
+}
+
 int CLuaFunctionDefs::GetCommandHandlers(lua_State* luaVM)
 {
     // table getCommandHandlers ( [ resource sourceResource ] );
