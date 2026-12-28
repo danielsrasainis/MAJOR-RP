@@ -20,10 +20,10 @@ project "CEF"
 	local path = buildpath(".")
 	local cef_path = "%{wks.location}/../Vendor/cef3/cef/"
 	postbuildcommands {
-		"robocopy \""..cef_path.."Release\" \""..path.."mta\" /S /IT /NFL /NDL /NJH /XF d3dcompiler_47.dll /XF *.lib",
+		"robocopy \""..cef_path.."Release\" \""..path.."mta\" /S /IT /NFL /NDL /NJH /XF d3dcompiler_47.dll /XF bootstrap.exe bootstrapc.exe /XF *.lib",
 		"{COPY} \""..cef_path.."Resources/icudtl.dat\" \""..path.."mta\"",
 		"{COPY} \""..cef_path.."Resources/*.pak\" \""..path.."mta\"",
-		"{COPY} \""..cef_path.."Resources/locales/*\" \""..path.."mta/cef/locales\""
+		"{COPY} \""..cef_path.."Resources/locales/en-US*\" \""..path.."mta/cef/locales\""
 	}
 
 	filter "architecture:not x86"
