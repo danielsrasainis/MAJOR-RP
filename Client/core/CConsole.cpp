@@ -220,6 +220,10 @@ bool CConsole::Edit_OnTextAccepted(CGUIElement* pElement)
     // Get the text object from our input window.
     strInput = m_pInput->GetText();
 
+    // Portland RP: commands also work the way they are typed in the chat, with a "/"
+    if (strInput.length() > 1 && strInput[0] == '/')
+        strInput.erase(0, 1);
+
     // If the input isn't empty and isn't identical to the previous entry in history, add it to the history
     if (!strInput.empty() && (m_pConsoleHistory->Empty() || m_pConsoleHistory->GetLast() != strInput))
         m_pConsoleHistory->Add(strInput.c_str());

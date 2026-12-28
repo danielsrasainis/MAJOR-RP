@@ -53,7 +53,11 @@ int CClient::ClientInitialize(const char* szArguments, CCoreInterface* pCore)
     pCore->SetOfflineMod(false);
 
     // HACK FOR CHATBOX NOT VISIBLE. WILL CAUSE SAVING CHATBOX STATE NOT TO WORK
+#if MAJORRP_SCRIPT_CHAT
+    g_pCore->SetChatVisible(false, true);
+#else
     g_pCore->SetChatVisible(true, false);
+#endif
 
     // Register our local commands
     g_pCore->GetCommands()->SetExecuteHandler(COMMAND_Executed);

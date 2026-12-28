@@ -49,6 +49,10 @@
 // 1 = never draw MTA's grey loading spinner with the % at the bottom (our own download box shows progress)
 #define MAJORRP_HIDE_PROGRESS_SPINNER 1
 
+// 1 = the chat is the server's chat-system. MTA's own chat box stays hidden until a script calls showChat(true), so it
+//     doesn't flash up while joining. If chat-system isn't running, the login does that and MTA's chat is the fallback.
+#define MAJORRP_SCRIPT_CHAT 1
+
 // Start-up logo: fade in and fade out take this long each (milliseconds). The game starts after the logo is gone.
 #define MAJORRP_SPLASH_FADE_MS 1400
 

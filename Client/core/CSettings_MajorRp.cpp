@@ -414,6 +414,9 @@ std::vector<SMajorRpSettingsRow> CSettings::MajorRpGetRows(int iPage)
                 Row row;
                 row.strLabel = m_pBindsList->GetItemText(i, m_hBind);
                 const std::string strKey = m_pBindsList->GetItemText(i, m_hPriKey);
+                // The keys of MTA's own chat box do nothing here, chat-system has its own
+                if (row.strLabel.rfind("chatbox: ", 0) == 0)
+                    continue;
                 if (strKey.empty())
                 {
                     // A title. Rows without a key have a space there

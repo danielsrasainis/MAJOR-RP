@@ -27,6 +27,7 @@ public:
     LUA_DECLARE(GUISetInputEnabled);
     LUA_DECLARE(GUISetInputMode);
     LUA_DECLARE(GUIIsChatBoxInputActive);
+    LUA_DECLARE(GUISetChatBoxInputActive);  // Portland RP
     LUA_DECLARE(GUIIsConsoleActive);
     LUA_DECLARE(GUIIsDebugViewActive);
     LUA_DECLARE(GUISetDebugViewActive);

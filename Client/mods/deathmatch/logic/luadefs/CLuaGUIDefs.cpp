@@ -43,6 +43,7 @@ void CLuaGUIDefs::LoadFunctions()
         {"guiSetInputMode", GUISetInputMode},
 
         {"isChatBoxInputActive", GUIIsChatBoxInputActive},
+        {"setChatBoxInputActive", GUISetChatBoxInputActive},  // Portland RP
         {"isConsoleActive", GUIIsConsoleActive},
         {"isDebugViewActive", GUIIsDebugViewActive},
         {"setDebugViewActive", GUISetDebugViewActive},
@@ -639,9 +640,54 @@ int CLuaGUIDefs::GUIGetInputMode(lua_State* luaVM)
     return 1;
 }
 
+// Portland RP: the resource whose own chat box is being typed in (chat-system), empty if none.
+// Kept by name, so a resource that stops while typing can't leave it on.
+static SString ms_strChatInputResource;
+
+static bool IsAnyChatInputActive()
+{
+    if (g_pCore->IsChatInputEnabled())
+        return true;
+    if (ms_strChatInputResource.empty())
+        return false;
+    CResource* pResource = g_pClientGame->GetResourceManager()->GetResource(ms_strChatInputResource.c_str());
+    if (pResource && pResource->IsActive())
+        return true;
+    ms_strChatInputResource.clear();
+    return false;
+}
+
 int CLuaGUIDefs::GUIIsChatBoxInputActive(lua_State* luaVM)
 {
-    lua_pushboolean(luaVM, g_pCore->IsChatInputEnabled());
+    lua_pushboolean(luaVM, IsAnyChatInputActive());
+    return 1;
+}
+
+// Portland RP: bool setChatBoxInputActive ( bool active )
+// chat-system draws its own chat box, so isChatBoxInputActive was always false and the keys of about 20 other resources
+// (radio, weapons, radial menu, casino...) also worked while typing. chat-system reports its input line here.
+int CLuaGUIDefs::GUISetChatBoxInputActive(lua_State* luaVM)
+{
+    bool bActive;
+
+    CScriptArgReader argStream(luaVM);
+    argStream.ReadBool(bActive);
+
+    if (argStream.HasErrors())
+    {
+        m_pScriptDebugging->LogCustom(luaVM, argStream.GetFullErrorMessage());
+        lua_pushboolean(luaVM, false);
+        return 1;
+    }
+
+    CLuaMain*  pLuaMain = m_pLuaManager->GetVirtualMachine(luaVM);
+    CResource* pResource = pLuaMain ? pLuaMain->GetResource() : nullptr;
+    if (pResource && bActive)
+        ms_strChatInputResource = pResource->GetName();
+    else if (pResource && ms_strChatInputResource == pResource->GetName())
+        ms_strChatInputResource.clear();
+
+    lua_pushboolean(luaVM, pResource != nullptr);
     return 1;
 }
 
@@ -686,8 +732,7 @@ int CLuaGUIDefs::GUIIsMainMenuActive(lua_State* luaVM)
 
 int CLuaGUIDefs::GUIIsMTAWindowActive(lua_State* luaVM)
 {
-    bool bActive =
-        (g_pCore->IsChatInputEnabled() || g_pCore->IsMenuVisible() || g_pCore->GetConsole()->IsVisible() || g_pClientGame->GetTransferBox()->IsVisible());
+    bool bActive = (IsAnyChatInputActive() || g_pCore->IsMenuVisible() || g_pCore->GetConsole()->IsVisible() || g_pClientGame->GetTransferBox()->IsVisible());
 
     lua_pushboolean(luaVM, bActive);
     return 1;
