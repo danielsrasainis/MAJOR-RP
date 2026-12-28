@@ -19,6 +19,10 @@ namespace
 {
     // The playing sound; Windows reads from it while it plays
     std::vector<char> ms_playing;
+
+    // SAVE and CANCEL close the settings, and QUIT and SETTINGS are right below them. Their hover sound cut off the click.
+    constexpr DWORD HOVER_PAUSE_MS = 400;
+    DWORD           ms_dwLastClickTick = 0;
 }
 
 void MajorRpStopSound()
@@ -29,6 +33,12 @@ void MajorRpStopSound()
 
 void MajorRpPlaySound(EMajorRpSound sound)
 {
+    const DWORD dwNow = GetTickCount32();
+    if (sound != EMajorRpSound::HOVER)
+        ms_dwLastClickTick = dwNow;
+    else if (ms_dwLastClickTick != 0 && dwNow - ms_dwLastClickTick < HOVER_PAUSE_MS)
+        return;
+
     static const char* const FILES[] = {"hover.wav", "click.wav", "error.wav"};
     std::vector<char>        data;
     if (!FileLoad(CalcMTASAPath(PathJoin("MTA", "sounds", "menu", FILES[static_cast<int>(sound)])), data))
