@@ -160,6 +160,7 @@ public:
     // Net
     void SetConnected(bool bConnected);
     bool IsConnected();
+    bool MajorRpIsMessageBoxOpen() const { return m_pMessageBox && m_pMessageBox->IsVisible(); }
     bool Reconnect(const char* szHost, unsigned short usPort, const char* szPassword, bool bSave = true);
 
     // Mod

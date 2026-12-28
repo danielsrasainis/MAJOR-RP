@@ -2632,7 +2632,7 @@ void CSettings::UpdateJoypadTab()
     if (!bSettingsChanged && !bDeviceListChanged)
         return;
 
-    if (bDeviceListChanged && m_pWindow->IsVisible() && m_pJoypadDeviceCombo && !m_pJoypadDeviceCombo->IsOpen())
+    if (bDeviceListChanged && IsVisible() && m_pJoypadDeviceCombo && !m_pJoypadDeviceCombo->IsOpen())
     {
         m_bUpdatingJoypadCombo = true;
         std::vector<SJoystickDeviceChoice> devices = JoyMan->GetAvailableControllers();
@@ -2747,6 +2747,8 @@ void CSettings::UpdateCaptureAxis()
             UpdateJoypadTab();
 
             m_bCaptureAxis = false;
+            if (m_pMajorRpView)
+                m_pMajorRpView->ShowKeyQuestion("", true);
         }
     }
 }
@@ -3675,7 +3677,13 @@ bool CSettings::ProcessMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
         CCore::GetSingleton().RemoveMessageBox();
 
         // Make sure the list gets redrawed/updated
-        m_pBindsList->Activate();
+        if (MajorRpIsOpen())
+        {
+            m_pMajorRpView->ShowKeyQuestion("", false);
+            m_pMajorRpView->Refresh();
+        }
+        else
+            m_pBindsList->Activate();
 
         m_bCaptureKey = false;
         return true;
@@ -3897,6 +3905,35 @@ void CSettings::Initialize()
 
 void CSettings::SetVisible(bool bVisible)
 {
+#if MAJORRP_MENU_SCENE
+    if (!bVisible && m_pMajorRpView)
+    {
+        m_pMajorRpView->Close();
+        m_bCaptureKey = false;
+    }
+    if (bVisible)
+    {
+        if (CMajorRpSettingsView* pView = MajorRpGetView())
+        {
+            LoadData();
+            m_pBindsList->Clear();
+            Initialize();
+            m_JoypadSettingsRevision = -1;
+            m_JoypadDeviceListRevision = -1;
+
+            // These change while a slider is moved, and the stock CANCEL doesn't put them back
+            m_majorRpOldValues.clear();
+            for (const char* szName : {"borderless_gamma_power", "borderless_brightness_scale", "borderless_contrast_scale", "borderless_saturation_scale",
+                                       "borderless_gamma_enabled", "borderless_brightness_enabled", "borderless_contrast_enabled",
+                                       "borderless_saturation_enabled", "borderless_apply_windowed", "borderless_apply_fullscreen"})
+                m_majorRpOldValues.emplace_back(szName, CVARS_GET_VALUE<std::string>(szName));
+
+            pView->Open();
+            UpdateJoypadTab();  // needs the window to be open
+            return;
+        }
+    }
+#endif
     // Hide / show the form
     m_pWindow->SetVisible(bVisible);
 
@@ -3923,6 +3960,8 @@ void CSettings::SetVisible(bool bVisible)
 
 bool CSettings::IsVisible()
 {
+    if (MajorRpIsOpen())
+        return true;
     return m_pWindow->IsVisible();
 }
 
@@ -3951,6 +3990,8 @@ bool CSettings::OnOKButtonClick(CGUIElement* pElement)
 
     // Close the window
     m_pWindow->SetVisible(false);
+    if (m_pMajorRpView)
+        m_pMajorRpView->Close();
     pMainMenu->m_bIsInSubWindow = false;
 
     return true;
@@ -3967,6 +4008,8 @@ bool CSettings::OnCancelButtonClick(CGUIElement* pElement)
     CMainMenu* pMainMenu = CLocalGUI::GetSingleton().GetMainMenu();
 
     m_pWindow->SetVisible(false);
+    if (m_pMajorRpView)
+        m_pMajorRpView->Close();
     pMainMenu->m_bIsInSubWindow = false;
 
     // restore old audio volume settings

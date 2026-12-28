@@ -16,6 +16,8 @@
 #include <vector>
 #include "CMajorRpEndScreen.h"
 
+class CMajorRpSettingsView;
+
 struct IDirect3DDevice9;
 struct IDirect3DTexture9;
 
@@ -69,6 +71,9 @@ public:
     bool    IsEndScreenVisible() const { return m_endScreen.type != SMajorRpEndScreen::NONE; }
     EButton GetButton(int iItem) const;
 
+    // The settings window. While it is open the words are gone and HitTest finds nothing. nullptr = none
+    void SetSettingsView(CMajorRpSettingsView* pView) { m_pSettingsView = pView; }
+
     // Centre of the free line below PLAY, for the status text
     void GetStatusPosition(float& fX, float& fY) const;
 
@@ -118,6 +123,8 @@ private:
     int  GetWord(int iItem) const;
     void GetButtonRect(int iItem, float& x, float& y, float& w, float& h) const;
     void DrawEndScreen();
+    void DrawSettings();
+    bool IsSettingsOpen() const;
     bool CreatePanel();
     void Advance();
     void SetBlend(EBlend blend);
@@ -142,6 +149,7 @@ private:
     float         m_fShiftX = 0;
     float         m_fShiftY = 0;
 
+    CMajorRpSettingsView*                 m_pSettingsView = nullptr;
     SMajorRpEndScreen                     m_endScreen;
     std::string                           m_strFontDir;
     std::chrono::steady_clock::time_point m_endScreenTime;

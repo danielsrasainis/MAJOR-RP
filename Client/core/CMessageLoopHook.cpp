@@ -343,6 +343,14 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
                 bWasCaptureKey = (pSettings->IsCapturingKey() && pSettings->ProcessMessage(uMsg, wParam, lParam));
                 if (!bWasCaptureKey)
                 {
+                    // Portland RP: Escape closes the settings window, like CANCEL. The menu stays.
+                    if (uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && pSettings->MajorRpTakesInput())
+                    {
+                        ms_bIgnoreNextEscapeCharacter = true;
+                        pSettings->MajorRpCancel();
+                        return true;
+                    }
+
                     // If Escape is pressed and we're playing ingame, we show/hide the menu
                     if (uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && g_pCore->IsConnected())
                     {

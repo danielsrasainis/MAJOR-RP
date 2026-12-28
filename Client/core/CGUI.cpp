@@ -755,6 +755,20 @@ bool CLocalGUI::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     // If we have the focus, we handle the message
     if (InputGoesToGUI())
     {
+#if MAJORRP_MENU_SCENE
+        // Portland RP: the settings window is a part of the menu picture, the GUI library knows nothing about it
+        CSettings* pSettings = m_pMainMenu ? m_pMainMenu->GetSettingsWindow() : nullptr;
+        if (pSettings && pSettings->MajorRpTakesInput())
+        {
+            POINT mouse{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            if (uMsg == WM_MOUSEWHEEL)
+                ScreenToClient(hwnd, &mouse);  // the wheel is the only one that comes with a screen position
+            const CVector2D vecScene = m_pMainMenu->MajorRpScreenToScene(static_cast<float>(mouse.x), static_cast<float>(mouse.y));
+            if (pSettings->MajorRpProcessMessage(uMsg, wParam, vecScene.fX, vecScene.fY))
+                return true;
+        }
+#endif
+
         // Pass the message to the GUI manager
         // ACHTUNG: fix the CEGUI ones!
         switch (uMsg)

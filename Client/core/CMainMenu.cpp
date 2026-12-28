@@ -798,13 +798,28 @@ void CMainMenu::MajorRpCreateScene()
     }
 
     // On screens that aren't 16:9 a part of the picture is cut off: tell the scene which part can be seen
-    const float fScale = m_vecBgBaseSize.fX / CMajorRpMenuScene::WIDTH;
-    pScene->SetVisibleArea(std::max(0.0f, -m_vecBgBasePos.fX / fScale), std::max(0.0f, -m_vecBgBasePos.fY / fScale),
-                           std::min(static_cast<float>(CMajorRpMenuScene::WIDTH), (m_ScreenSize.fX - m_vecBgBasePos.fX) / fScale),
-                           std::min(static_cast<float>(CMajorRpMenuScene::HEIGHT), (m_ScreenSize.fY - m_vecBgBasePos.fY) / fScale));
+    float fLeft, fTop, fRight, fBottom;
+    MajorRpGetVisibleArea(fLeft, fTop, fRight, fBottom);
+    pScene->SetVisibleArea(fLeft, fTop, fRight, fBottom);
 
     m_pMajorRpSceneTexture = std::move(pTexture);
     m_pMajorRpScene = std::move(pScene);
+}
+
+void CMainMenu::MajorRpGetVisibleArea(float& fLeft, float& fTop, float& fRight, float& fBottom) const
+{
+    const CVector2D vecTopLeft = MajorRpScreenToScene(0, 0);
+    const CVector2D vecBottomRight = MajorRpScreenToScene(m_ScreenSize.fX, m_ScreenSize.fY);
+    fLeft = std::max(0.0f, vecTopLeft.fX);
+    fTop = std::max(0.0f, vecTopLeft.fY);
+    fRight = std::min(static_cast<float>(CMajorRpMenuScene::WIDTH), vecBottomRight.fX);
+    fBottom = std::min(static_cast<float>(CMajorRpMenuScene::HEIGHT), vecBottomRight.fY);
+}
+
+CVector2D CMainMenu::MajorRpScreenToScene(float fX, float fY) const
+{
+    const float fScale = m_vecBgBaseSize.fX / CMajorRpMenuScene::WIDTH;
+    return CVector2D((fX - m_vecBgBasePos.fX) / fScale, (fY - m_vecBgBasePos.fY) / fScale);
 }
 
 bool CMainMenu::MajorRpShowEndScreen(const SString& strTitle, const SString& strMessage)
@@ -815,6 +830,7 @@ bool CMainMenu::MajorRpShowEndScreen(const SString& strTitle, const SString& str
     if (screen.type == SMajorRpEndScreen::NONE)
         return false;
 
+    m_Settings.SetVisible(false);
     AddReportLog(9101, SString("MainMenu - Disconnect screen [%s] %s", *strTitle, *strMessage.Left(200).Replace("\n", "|")));
     m_pMajorRpScene->ShowEndScreen(screen, CalcMTASAPath("MTA\\cgui\\fonts\\"));
     m_bMajorRpWasOnServer = true;
@@ -900,9 +916,10 @@ void CMainMenu::Update()
 #endif
 #if MAJORRP_HAND_CURSOR
     // Hand cursor while a menu pill is hovered (the pills sit under one invisible click area)
-    if (m_pMenuArea && (m_pHoveredItem != nullptr) != m_bMajorRpHandCursor)
+    const bool bOverButton = m_pHoveredItem != nullptr || (m_Settings.MajorRpTakesInput() && m_Settings.MajorRpGetView()->IsOverButton());
+    if (m_pMenuArea && bOverButton != m_bMajorRpHandCursor)
     {
-        m_bMajorRpHandCursor = m_pHoveredItem != nullptr;
+        m_bMajorRpHandCursor = bOverButton;
         const char* szImage = m_bMajorRpHandCursor ? "MouseHand" : "MouseArrow";
         m_pMenuArea->SetProperty("MouseCursorImage", SString("set:CGUI-Images image:%s", szImage));
         g_pCore->GetGUI()->SetMouseCursorImage(szImage);
@@ -1596,7 +1613,7 @@ void CMainMenu::MajorRpUpdateConnectState()
     if (!m_pMajorRpStatus)
         return;
 #if MAJORRP_MENU_SCENE
-    if (m_pMajorRpScene && m_pMajorRpScene->IsEndScreenVisible())
+    if (m_pMajorRpScene && (m_pMajorRpScene->IsEndScreenVisible() || m_Settings.MajorRpIsOpen()))
     {
         m_pMajorRpStatus->SetVisible(false);
         return;

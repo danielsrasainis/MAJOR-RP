@@ -16,6 +16,7 @@
 
 #include "StdInc.h"
 #include "CMajorRpMenuScene.h"
+#include "CMajorRpSettingsView.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -241,7 +242,7 @@ int CMajorRpMenuScene::GetWord(int iItem) const
 
 int CMajorRpMenuScene::HitTest(float fX, float fY) const
 {
-    if (m_bQuitting)
+    if (m_bQuitting || IsSettingsOpen())
         return -1;
 
     if (IsEndScreenVisible())
@@ -485,6 +486,33 @@ void CMajorRpMenuScene::DrawEndScreen()
     }
 }
 
+bool CMajorRpMenuScene::IsSettingsOpen() const
+{
+    return m_pSettingsView && m_pSettingsView->IsOpen();
+}
+
+void CMajorRpMenuScene::DrawSettings()
+{
+    // Darken everything behind the window, the logo too. Plain black: take the alpha from the vertex colour
+    SetBlend(BLEND_ALPHA);
+    m_pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+    Quad(TEX_NIGHT, 0, 0, WIDTH, HEIGHT, 0x8F000000);
+    m_pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+
+    for (const CMajorRpSettingsView::SQuad& quad : m_pSettingsView->GetQuads())
+    {
+        SetBlend(quad.bPremultiplied ? BLEND_PREMULTIPLIED : BLEND_ALPHA);
+        const float   x = quad.x - 0.5f;
+        const float   y = quad.y - 0.5f;
+        const SVertex vertices[] = {{x, y, 0, 1, 0xFFFFFFFF, 0, 0, 0, 0},
+                                    {x + quad.w, y, 0, 1, 0xFFFFFFFF, 1, 0, 0, 0},
+                                    {x, y + quad.h, 0, 1, 0xFFFFFFFF, 0, 1, 0, 0},
+                                    {x + quad.w, y + quad.h, 0, 1, 0xFFFFFFFF, 1, 1, 0, 0}};
+        m_pDevice->SetTexture(0, quad.pTexture);
+        m_pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(SVertex));
+    }
+}
+
 void CMajorRpMenuScene::BeginQuit()
 {
     if (m_bQuitting)
@@ -509,10 +537,10 @@ void CMajorRpMenuScene::Advance()
     const bool bEnd = IsEndScreenVisible();
     for (int i = 0; i < 3; i++)
     {
-        const bool bLit = bEnd ? i == 0 && m_endScreen.type == SMajorRpEndScreen::KICKED : i == m_iSelected;
+        const bool bLit = IsSettingsOpen() ? false : bEnd ? i == 0 && m_endScreen.type == SMajorRpEndScreen::KICKED : i == m_iSelected;
         m_light[i] = Approach(m_light[i], bLit ? 1.0f : 0.0f, fSeconds, 9);
     }
-    m_fNight = Approach(m_fNight, bEnd ? END_SCREENS[m_endScreen.type].fNight : 1.0f, fSeconds, 4);
+    m_fNight = Approach(m_fNight, bEnd ? END_SCREENS[m_endScreen.type].fNight : 1.0f, fSeconds, 6);
 
     // The helicopter hovers and drifts towards the word it is lighting
     const SWord& word = WORDS[GetWord(m_iSelected)];
@@ -755,6 +783,9 @@ void CMajorRpMenuScene::Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTa
     if (!pDevice || !pTarget || !m_textures[TEX_COUNT - 1])
         return;
 
+    if (m_pSettingsView)
+        m_pSettingsView->Update(pDevice);
+
     IDirect3DSurface9* pSurface = nullptr;
     if (FAILED(pTarget->GetSurfaceLevel(0, &pSurface)))
         return;
@@ -834,10 +865,11 @@ void CMajorRpMenuScene::Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTa
         DrawCity();
         DrawCar();
         DrawBridge();
-        DrawBeam();
-        if (IsEndScreenVisible())
+        if (!IsSettingsOpen())
+            DrawBeam();
+        if (IsEndScreenVisible() && !IsSettingsOpen())
             DrawEndScreen();
-        else
+        else if (!IsSettingsOpen())
         {
             if (m_connectState == EConnectState::NONE)
             {
@@ -848,6 +880,8 @@ void CMajorRpMenuScene::Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTa
             DrawWord(m_iSelected, m_light[m_iSelected] * (m_bQuitting ? Clamp01(1 - fQuit * 1.5f) : 1));
         }
         DrawHelicopter();
+        if (IsSettingsOpen())
+            DrawSettings();
 
         if (m_bQuitting)
         {

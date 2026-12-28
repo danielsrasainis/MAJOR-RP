@@ -91,7 +91,10 @@ public:
     void MajorRpShowConnectError(const SString& strMessage);
     // Portland RP: BANNED, KICKED, SERVER OFFLINE, ... screen instead of a message box. Returns false if the message
     // isn't about being disconnected (or the menu can't draw it), then the caller shows its message box.
-    bool MajorRpShowEndScreen(const SString& strTitle, const SString& strMessage);
+    bool               MajorRpShowEndScreen(const SString& strTitle, const SString& strMessage);
+    CMajorRpMenuScene* MajorRpGetScene() { return m_pMajorRpScene.get(); }
+    void               MajorRpGetVisibleArea(float& fLeft, float& fTop, float& fRight, float& fBottom) const;
+    CVector2D          MajorRpScreenToScene(float fX, float fY) const;
 
 private:
     // MAJOR RP: menu animations and sounds
@@ -128,7 +131,7 @@ private:
     std::unique_ptr<CMajorRpMenuScene> m_pMajorRpScene;
     bool                               m_bMajorRpExitSent = false;
     void                               MajorRpClickEndScreen(int iItem);
-    bool                               m_bMajorRpWasOnServer = false;    // a second join needs a fresh game process
+    bool                               m_bMajorRpWasOnServer = false;     // a second join needs a fresh game process
     bool                               m_bMajorRpServerWentDown = false;  // seen offline since the SERVER OFFLINE screen
     unsigned long                      m_ulMajorRpEndScreenTick = 0;
 
@@ -147,8 +150,8 @@ private:
     bool                          m_bMajorRpHandCursor = false;
 
     // MAJOR RP: corner links and server status
-    void                   MajorRpCreateCornerInfo();
-    void                   MajorRpUpdateServerStatus();
+    void MajorRpCreateCornerInfo();
+    void MajorRpUpdateServerStatus();
     // One handler per link: the CGUIElement* a handler gets is not the same pointer as the
     // CGUIStaticImage* we keep (multiple inheritance), so it can't be compared
     void MajorRpLinkClick(int iLink);

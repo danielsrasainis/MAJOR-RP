@@ -13,6 +13,7 @@ class CSettings;
 
 #pragma once
 
+#include "CMajorRpSettingsView.h"
 #include <core/CCoreInterface.h>
 #include "CMainMenu.h"
 #include "CCore.h"
@@ -73,7 +74,7 @@ enum
     FULLSCREEN_BORDERLESS_STRETCHED,
 };
 
-class CSettings
+class CSettings : public IMajorRpSettingsModel
 {
     friend class CCore;
 
@@ -121,6 +122,27 @@ public:
 
     void SetSelectedIndex(unsigned int uiIndex);
     void ShowRichPresenceShareDataQuestionBox() const;
+
+    // Portland RP: the settings window of the living menu (MAJORRP_MENU_SCENE). The old window stays hidden behind it
+    // and keeps holding the values, so loading, saving and all the handlers are the same as before.
+    CMajorRpSettingsView* MajorRpGetView();
+    bool                  MajorRpIsOpen() const { return m_pMajorRpView && m_pMajorRpView->IsOpen(); }
+    bool                  MajorRpTakesInput() const;  // open, and no message box or console in front of it
+    // Position of the mouse in the picture of the menu. Returns true if the message is dealt with.
+    bool MajorRpProcessMessage(UINT uMsg, WPARAM wParam, float fX, float fY);
+
+    std::vector<std::string>         MajorRpGetPages() override;
+    std::vector<SMajorRpSettingsRow> MajorRpGetRows(int iPage) override;
+    void                             MajorRpSetToggle(int iId, bool bOn) override;
+    void                             MajorRpSetSlider(int iId, float fValue) override;
+    void                             MajorRpStepChoice(int iId, int iDirection) override;
+    void                             MajorRpSetText(int iId, const std::string& strText) override;
+    void                             MajorRpNewText(int iId) override;
+    void                             MajorRpBindKey(int iId, int iColumn) override;
+    void                             MajorRpLoadDefaults(int iPage) override;
+    void                             MajorRpSave() override;
+    void                             MajorRpCancel() override;
+    void                             MajorRpSound(bool bClick) override;
 
 protected:
     const static int SecKeyNum = 3;  // Number of secondary keys
@@ -522,4 +544,8 @@ private:
     int   m_iMaxAnisotropic;
 
     std::list<SKeyBindSection*> m_pKeyBindSections;
+
+    void                                             MajorRpUsePictureAdjustments();
+    std::unique_ptr<CMajorRpSettingsView>            m_pMajorRpView;
+    std::vector<std::pair<const char*, std::string>> m_majorRpOldValues;  // to put back on CANCEL
 };
