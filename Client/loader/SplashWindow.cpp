@@ -544,9 +544,9 @@ void ShowSplash(HINSTANCE instance)
 void WaitForSplashFade()
 {
     // The limit is only a safety net: the game must start even if the splash thread hangs
-    const ULONGLONG giveUp = GetTickCount64() + 2 * MAJORRP_SPLASH_FADE_MS + 1000;
+    const hrc::time_point giveUp = hrc::now() + std::chrono::milliseconds(2 * MAJORRP_SPLASH_FADE_MS + 1000);
 
-    while (g_splashThread.Exists() && !g_splash.HasFadedOut() && GetTickCount64() < giveUp)
+    while (g_splashThread.Exists() && !g_splash.HasFadedOut() && hrc::now() < giveUp)
         Sleep(10);
 }
 
