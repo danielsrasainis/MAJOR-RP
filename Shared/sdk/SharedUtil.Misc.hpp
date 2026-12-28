@@ -321,6 +321,10 @@ CDuplicateLineFilter<SReportLine> ms_ReportLineFilter;
     #ifdef _WINDOWS_  // Only for modules that use windows.h
 int SharedUtil::MessageBoxUTF8(HWND hWnd, SString lpText, SString lpCaption, UINT uType)
 {
+    if (g_pfnMajorRpMessageBox)
+        if (const int iResult = g_pfnMajorRpMessageBox(lpText, lpCaption, uType))
+            return iResult;
+
     // Default to warning icon
     if ((uType & ICON_MASK_VALUE) == 0)
         uType |= ICON_WARNING;

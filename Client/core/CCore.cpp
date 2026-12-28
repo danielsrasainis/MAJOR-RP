@@ -11,6 +11,7 @@
 
 #include "StdInc.h"
 #include "majorrp_config.h"
+#include "CMajorRpSound.h"
 #include <game/CGame.h>
 #include <game/CSettings.h>
 #include <Accctrl.h>
@@ -229,6 +230,7 @@ CCore::~CCore()
     delete m_pModManager;
     SAFE_DELETE(m_pMessageBox);
     m_pMajorRpMessage.reset();
+    MajorRpStopSound();
 
     SAFE_DELETE(m_pModelCacheManager);
 

@@ -15,6 +15,11 @@
 void ShowSplash(HINSTANCE instance);
 void HideSplash();
 void WaitForSplashFade();
+
+// Portland RP: windows in the style of the game (MajorRpMessageBox.cpp)
+int MajorRpMessageBox(const SString& strText, const SString& strCaption, UINT uiType);  // ID of the button, 0 = failed
+// "ok" = start the game again, "quit", or empty if the window can't be shown
+SString MajorRpShowCrash(const SString& strCrashInfo);
 void SuspendSplash();
 void ResumeSplash();
 

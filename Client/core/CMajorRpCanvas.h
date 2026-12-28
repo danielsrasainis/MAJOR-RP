@@ -103,6 +103,10 @@ public:
     };
     static SSticker MakeSticker(const std::string& strText, float fSize, float fMaxWidth, const std::string& strFontDir);
 
+    // The canvas as a see-through dark box with the title over its upper edge. Pixels with normal alpha, as wide as the
+    // canvas and iBoxY higher.
+    static std::vector<unsigned long> Compose(CMajorRpCanvas& canvas, const SSticker& title, int iTitleX, int iBoxY, float fCorner);
+
 private:
     int            m_iWidth = 0;
     int            m_iHeight = 0;

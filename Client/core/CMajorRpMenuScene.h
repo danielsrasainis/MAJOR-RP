@@ -36,8 +36,8 @@ public:
         ENTERING,
     };
 
-    // strImageDir / strSoundDir end with a backslash
-    CMajorRpMenuScene(std::string strImageDir, std::string strSoundDir);
+    // strImageDir ends with a backslash
+    explicit CMajorRpMenuScene(std::string strImageDir);
     ~CMajorRpMenuScene();
     CMajorRpMenuScene(const CMajorRpMenuScene&) = delete;
     CMajorRpMenuScene& operator=(const CMajorRpMenuScene&) = delete;
@@ -82,10 +82,6 @@ public:
     bool IsQuitFinished() const;
 
     void Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTarget);
-
-    // Sounds. fVolume 0..1
-    void PlayHoverSound(float fVolume);
-    void PlayClickSound(int iItem, float fVolume);
 
 private:
     enum ETexture
@@ -136,10 +132,8 @@ private:
     void DrawBeam();
     void DrawWord(int iItem, float fLight);
     void DrawHelicopter();
-    void PlaySoundFile(const char* szName, float fVolume);
 
     std::string                               m_strImageDir;
-    std::string                               m_strSoundDir;
     std::array<IDirect3DTexture9*, TEX_COUNT> m_textures{};
     IDirect3DDevice9*                         m_pDevice = nullptr;  // only valid while rendering
 
@@ -175,6 +169,4 @@ private:
     float                m_fBeamRadius = 300;
     float                m_fHeliX = 0;
     float                m_fHeliY = 0;
-
-    std::vector<char> m_sound;  // the playing sound; Windows reads from it while it plays
 };

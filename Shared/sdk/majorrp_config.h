@@ -52,6 +52,9 @@
 // Start-up logo: fade in and fade out take this long each (milliseconds). The game starts after the logo is gone.
 #define MAJORRP_SPLASH_FADE_MS 1400
 
+// 1 = the launcher never nags players without an anti-virus program (Danex 2026-12-28: only what is needed)
+#define MAJORRP_NO_ANTIVIRUS_WARNING 1
+
 // About window
 #define MAJORRP_OWNER_NAME  "Danex"
 #define MAJORRP_DISCORD_URL "discord.gg/zcUs9YxCEm"

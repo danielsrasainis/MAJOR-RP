@@ -39,7 +39,12 @@ project "Loader"
 		"*.h",
 		"*.cpp",
 		"../core/FastFailCrashHandler/WerCrashHandler.h",
-		"../core/FastFailCrashHandler/WerCrashHandler.cpp"
+		"../core/FastFailCrashHandler/WerCrashHandler.cpp",
+		-- Portland RP: the launcher's message boxes look like the ones in the game
+		"../core/CMajorRpCanvas.h",
+		"../core/CMajorRpCanvas.cpp",
+		"../core/CMajorRpDialogPainter.h",
+		"../core/CMajorRpDialogPainter.cpp"
 	}
 
 	filter "system:windows"

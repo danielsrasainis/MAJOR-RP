@@ -136,6 +136,8 @@ namespace SharedUtil
     // Used in the Win32 Client only
     //
     int MessageBoxUTF8(HWND hWnd, SString lpText, SString lpCaption, UINT uType);
+    // Portland RP: a module can show its own window in place of the Windows one. 0 = could not, use the Windows one
+    inline int (*g_pfnMajorRpMessageBox)(const SString& strText, const SString& strCaption, UINT uiType) = nullptr;
 
     //
     // Return full path and filename of parent exe

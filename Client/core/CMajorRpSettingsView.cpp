@@ -270,7 +270,7 @@ void CMajorRpSettingsView::MouseMove(float fX, float fY)
         return;
     m_hover = hit;
     m_bDirty = true;
-    if (hit.part == PART_TAB || hit.part == PART_DEFAULTS || hit.part == PART_CANCEL || hit.part == PART_SAVE)
+    if (hit.part != PART_NONE && hit.part != PART_SCROLLBAR)
         m_model.MajorRpSound(false);
 }
 

@@ -15,6 +15,7 @@
 #include "StdInc.h"
 #include "majorrp_config.h"
 #include "CMajorRpMenuScene.h"
+#include "CMajorRpSound.h"
 #include <game/CGame.h>
 #include <game/CSettings.h>
 #include <algorithm>
@@ -718,12 +719,5 @@ void CSettings::MajorRpCancel()
 
 void CSettings::MajorRpSound(bool bClick)
 {
-    CMajorRpMenuScene* pScene = CLocalGUI::GetSingleton().GetMainMenu()->MajorRpGetScene();
-    if (!pScene)
-        return;
-    const float fVolume = CVARS_GET_VALUE<float>("mastervolume") * CVARS_GET_VALUE<float>("mtavolume");
-    if (bClick)
-        pScene->PlayClickSound(1, fVolume);
-    else
-        pScene->PlayHoverSound(fVolume);
+    MajorRpPlaySound(bClick ? EMajorRpSound::CLICK : EMajorRpSound::HOVER);
 }

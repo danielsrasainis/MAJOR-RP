@@ -32,7 +32,7 @@ project "Client Core"
 	pchheader "StdInc.h"
 	pchsource "StdInc.cpp"
 
-	filter { "files:FastFailCrashHandler/WerCrashHandler.cpp" }
+	filter { "files:FastFailCrashHandler/WerCrashHandler.cpp or CMajorRpCanvas.cpp or CMajorRpDialogPainter.cpp" }
 		flags { "NoPCH" }
 
 	filter {}

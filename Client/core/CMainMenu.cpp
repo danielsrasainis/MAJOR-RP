@@ -18,6 +18,7 @@
 #include "CDiscordRichPresence.h"
 #if MAJORRP_MENU_SCENE
     #include "CMajorRpMenuScene.h"
+    #include "CMajorRpSound.h"
 #endif
 
 #define NATIVE_RES_X 1280.0f
@@ -721,12 +722,7 @@ void CMainMenu::MajorRpPlaySound(unsigned int uiSound)
 #if MAJORRP_MENU_SCENE
     if (m_pMajorRpScene)
     {
-        // Same volume sliders as the rest of the client's own sounds
-        const float fVolume = CVARS_GET_VALUE<float>("mastervolume") * CVARS_GET_VALUE<float>("mtavolume");
-        if (uiSound == MAJORRP_SOUND_HOVER)
-            m_pMajorRpScene->PlayHoverSound(fVolume);
-        else
-            m_pMajorRpScene->PlayClickSound(MajorRpGetItemIndex(m_pHoveredItem), fVolume);
+        ::MajorRpPlaySound(uiSound == MAJORRP_SOUND_HOVER ? EMajorRpSound::HOVER : EMajorRpSound::CLICK);
         return;
     }
 #endif
@@ -773,7 +769,7 @@ void CMainMenu::MajorRpAnimate()
 // Portland RP: the living menu. It is drawn into a texture that takes the place of the background picture.
 void CMainMenu::MajorRpCreateScene()
 {
-    auto pScene = std::make_unique<CMajorRpMenuScene>(CalcMTASAPath("MTA\\cgui\\images\\menu\\"), CalcMTASAPath("MTA\\sounds\\menu\\"));
+    auto pScene = std::make_unique<CMajorRpMenuScene>(CalcMTASAPath("MTA\\cgui\\images\\menu\\"));
     if (!pScene->LoadTextures(CGraphics::GetSingleton().GetDevice()))
     {
         WriteDebugEvent("MainMenu scene: can't load the pictures, using the still picture");
@@ -833,6 +829,7 @@ bool CMainMenu::MajorRpShowEndScreen(const SString& strTitle, const SString& str
     m_Settings.SetVisible(false);
     AddReportLog(9101, SString("MainMenu - Disconnect screen [%s] %s", *strTitle, *strMessage.Left(200).Replace("\n", "|")));
     m_pMajorRpScene->ShowEndScreen(screen, CalcMTASAPath("MTA\\cgui\\fonts\\"));
+    ::MajorRpPlaySound(EMajorRpSound::POPUP);
     m_bMajorRpWasOnServer = true;
     m_bMajorRpServerWentDown = false;
     m_ulMajorRpEndScreenTick = GetTickCount32();

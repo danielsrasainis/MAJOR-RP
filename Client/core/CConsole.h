@@ -18,6 +18,8 @@ class CConsole;
 #include "CCommands.h"
 #include "CSingleton.h"
 #include "CEntryHistory.h"
+#include "majorrp_config.h"
+#include <memory>
 
 class CConsole : public CConsoleInterface
 {
@@ -78,9 +80,19 @@ private:
     std::vector<int> m_AutoCompleteList;
     int              m_iAutoCompleteIndex;
 
+    // Portland RP: the console is a painted picture, the text and the input lie on it (MAJORRP_MENU_SCENE)
+    void                         MajorRpCreateElements();
+    std::unique_ptr<CGUITexture> m_pMajorRpTexture;
+    CVector2D                    m_vecMajorRpStoredPos;  // of the stock window; kept so the settings file stays valid
+    CVector2D                    m_vecMajorRpStoredSize;
+
+#if MAJORRP_MENU_SCENE
+    CGUIStaticImage* m_pWindow;
+#else
     CGUIWindow* m_pWindow;
-    CGUIEdit*   m_pInput;
-    CGUIMemo*   m_pHistory;
+#endif
+    CGUIEdit* m_pInput;
+    CGUIMemo* m_pHistory;
 
     bool m_bIsEnabled;
 

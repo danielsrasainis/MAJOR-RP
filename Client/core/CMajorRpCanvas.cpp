@@ -7,7 +7,11 @@
  *
  *****************************************************************************/
 
-#include "StdInc.h"
+// No StdInc.h: the launcher uses this file too
+#ifndef NOMINMAX
+    #define NOMINMAX
+#endif
+#include <windows.h>
 #include "CMajorRpCanvas.h"
 #include <algorithm>
 #include <cmath>
@@ -376,4 +380,50 @@ CMajorRpCanvas::SSticker CMajorRpCanvas::MakeSticker(const std::string& strText,
     DeleteDC(hDC);
     RemoveFonts(strFontDir);
     return sticker;
+}
+
+std::vector<unsigned long> CMajorRpCanvas::Compose(CMajorRpCanvas& canvas, const SSticker& title, int iTitleX, int iBoxY, float fCorner)
+{
+    using namespace MajorRpLook;
+
+    // The box...
+    const unsigned long*       pBox = canvas.GetPixels();
+    const int                  iBoxWidth = canvas.GetWidth();
+    const int                  iBoxHeight = canvas.GetHeight();
+    const int                  iWidth = iBoxWidth;
+    const int                  iHeight = iBoxY + iBoxHeight;
+    std::vector<unsigned long> picture(static_cast<size_t>(iWidth) * iHeight);
+    for (int y = 0; y < iBoxHeight; y++)
+    {
+        for (int x = 0; x < iBoxWidth; x++)
+        {
+            const float         f = Coverage(x + 0.5f - iBoxWidth / 2.0f, y + 0.5f - iBoxHeight / 2.0f, iBoxWidth / 2.0f, iBoxHeight / 2.0f, fCorner);
+            const unsigned long alpha = static_cast<unsigned long>(PANEL_ALPHA * f + 0.5f);
+            picture[static_cast<size_t>(y + iBoxY) * iWidth + x] = (alpha << 24) | (pBox[static_cast<size_t>(y) * iBoxWidth + x] & 0xFFFFFF);
+        }
+    }
+
+    // ... and the title over its upper edge
+    iTitleX -= title.iLeft;
+    for (int y = 0; y < title.iHeight && y < iHeight; y++)
+    {
+        for (int x = std::max(0, -iTitleX); x < title.iWidth && x + iTitleX < iWidth; x++)
+        {
+            const unsigned long over = title.pixels[static_cast<size_t>(y) * title.iWidth + x];  // premultiplied
+            unsigned long&      pixel = picture[static_cast<size_t>(y) * iWidth + x + iTitleX];
+            const float         fOver = (over >> 24) / 255.0f;
+            const float         fUnder = (pixel >> 24) / 255.0f * (1 - fOver);
+            const float         fAlpha = fOver + fUnder;
+            if (fOver <= 0)
+                continue;
+            unsigned long result = static_cast<unsigned long>(fAlpha * 255 + 0.5f) << 24;
+            for (int iShift = 0; iShift < 24; iShift += 8)
+            {
+                const float fValue = (((over >> iShift) & 0xFF) + ((pixel >> iShift) & 0xFF) * fUnder) / fAlpha;
+                result |= static_cast<unsigned long>(std::min(255.0f, fValue + 0.5f)) << iShift;
+            }
+            pixel = result;
+        }
+    }
+    return picture;
 }

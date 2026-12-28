@@ -22,7 +22,6 @@
 #include <iterator>
 #include <d3d9.h>
 #include <d3dx9.h>
-#include <mmsystem.h>
 
 namespace
 {
@@ -150,15 +149,12 @@ namespace
     }
 }  // namespace
 
-CMajorRpMenuScene::CMajorRpMenuScene(std::string strImageDir, std::string strSoundDir)
-    : m_strImageDir(std::move(strImageDir)), m_strSoundDir(std::move(strSoundDir)), m_startTime(std::chrono::steady_clock::now())
+CMajorRpMenuScene::CMajorRpMenuScene(std::string strImageDir) : m_strImageDir(std::move(strImageDir)), m_startTime(std::chrono::steady_clock::now())
 {
 }
 
 CMajorRpMenuScene::~CMajorRpMenuScene()
 {
-    if (!m_sound.empty())
-        PlaySoundW(nullptr, nullptr, 0);  // Windows must stop reading m_sound before it is freed
     for (IDirect3DTexture9* pTexture : m_textures)
         if (pTexture)
             pTexture->Release();
@@ -922,46 +918,4 @@ void CMajorRpMenuScene::Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTa
     if (pOldDepth)
         pOldDepth->Release();
     pSurface->Release();
-}
-
-void CMajorRpMenuScene::PlayHoverSound(float fVolume)
-{
-    PlaySoundFile("hover.wav", fVolume);
-}
-
-void CMajorRpMenuScene::PlayClickSound(int iItem, float fVolume)
-{
-    // Clicking CONNECTING... cancels it, that is not the engine starting again
-    const bool bCancel = m_connectState != EConnectState::NONE;
-    if (IsEndScreenVisible())
-    {
-        const EButton button = GetButton(iItem);
-        PlaySoundFile(button == EButton::QUIT ? "quit.wav" : button == EButton::RECONNECT ? "play.wav" : "settings.wav", fVolume);
-        return;
-    }
-    PlaySoundFile(iItem == 2 ? "quit.wav" : iItem == 1 || bCancel ? "settings.wav" : "play.wav", fVolume);
-}
-
-// GTA's own sound system can only play GTA's sounds, so these go straight to Windows. PlaySound has no volume,
-// so the samples are scaled first.
-void CMajorRpMenuScene::PlaySoundFile(const char* szName, float fVolume)
-{
-    std::vector<char> data = ReadFile(m_strSoundDir + szName);
-    constexpr size_t  HEADER_SIZE = 44;  // our files: 16-bit PCM with the plain 44 byte header
-    if (data.size() <= HEADER_SIZE || memcmp(data.data(), "RIFF", 4) != 0 || memcmp(&data[36], "data", 4) != 0)
-        return;
-
-    fVolume = Clamp01(fVolume);
-    for (size_t i = HEADER_SIZE; i + 1 < data.size(); i += 2)
-    {
-        short sSample;
-        memcpy(&sSample, &data[i], 2);
-        sSample = static_cast<short>(sSample * fVolume);
-        memcpy(&data[i], &sSample, 2);
-    }
-
-    PlaySoundW(nullptr, nullptr, 0);  // stop the previous sound before its memory goes away
-    m_sound = std::move(data);
-    if (fVolume > 0)
-        PlaySoundW(reinterpret_cast<LPCWSTR>(m_sound.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }

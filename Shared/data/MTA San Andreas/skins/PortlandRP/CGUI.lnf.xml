@@ -632,6 +632,7 @@
     </WidgetLook>
 
     <WidgetLook name="CGUI/Editbox">
+        <PropertyDefinition name="FrameColour" initialValue="FFFFFFFF" redrawOnWrite="true" />
         <PropertyDefinition name="ReadOnlyBGColour" initialValue="FFB0B0B0" />
         <Property name="NormalTextColour" value="FFE8E2DC" />
         <Property name="SelectedTextColour" value="FF140E08" />
@@ -674,7 +675,9 @@
         </ImagerySection>
         <StateImagery name="Enabled">
             <Layer>
-                <Section look="CGUI/Shared" section="Frame" />
+                <Section look="CGUI/Shared" section="Frame">
+                    <ColourProperty name="FrameColour" />
+                </Section>
             </Layer>
         </StateImagery>
         <StateImagery name="ReadOnly">
@@ -1387,6 +1390,7 @@
 		  </WidgetLook>
 
     <WidgetLook name="CGUI/MultiLineEditbox">
+        <PropertyDefinition name="FrameColour" initialValue="FFFFFFFF" redrawOnWrite="true" />
         <Property name="SelectionBrushImage" value="set:CGUI-Images image:GenericBrush" />
         <Property name="NormalTextColour" value="FFE8E2DC" redrawOnWrite="true" />
         <Property name="SelectedTextColour" value="FF140E08" redrawOnWrite="true" />
@@ -1446,17 +1450,23 @@
         </ImagerySection>
         <StateImagery name="Enabled">
             <Layer>
-                <Section look="CGUI/Shared" section="Frame" />
+                <Section look="CGUI/Shared" section="Frame">
+                    <ColourProperty name="FrameColour" />
+                </Section>
             </Layer>
         </StateImagery>
         <StateImagery name="ReadOnly">
             <Layer>
-                <Section look="CGUI/Shared" section="Frame" />
+                <Section look="CGUI/Shared" section="Frame">
+                    <ColourProperty name="FrameColour" />
+                </Section>
             </Layer>
         </StateImagery>
         <StateImagery name="Disabled">
             <Layer>
-                <Section look="CGUI/Shared" section="Frame" />
+                <Section look="CGUI/Shared" section="Frame">
+                    <ColourProperty name="FrameColour" />
+                </Section>
             </Layer>
         </StateImagery>
     </WidgetLook>

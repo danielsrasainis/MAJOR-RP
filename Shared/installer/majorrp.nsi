@@ -506,6 +506,12 @@ Section "Portland RP (required)" SecCore
     Delete "$INSTDIR\MTA\locale\en_US\menu_*.png"
     Delete "$INSTDIR\MTA\cgui\images\background.jpg"
     Delete "$INSTDIR\MTA\cgui\images\UI\menu_vignette.png"
+    ; Danex's own sounds and the new download screen (2026-12-28)
+    Delete "$INSTDIR\MTA\sounds\menu\play.wav"
+    Delete "$INSTDIR\MTA\sounds\menu\settings.wav"
+    Delete "$INSTDIR\MTA\sounds\menu\quit.wav"
+    Delete "$INSTDIR\MTA\cgui\images\UI\tb3_header.png"
+    RMDir /r "$INSTDIR\MTA\cgui\images\UI\ring"
     Delete "$INSTDIR\MTA\cgui\images\majorrp\tb3_cancel.png"   ; download box v5: no cancel button / stat boxes
     Delete "$INSTDIR\MTA\cgui\images\majorrp\tb3_stat.png"
     RMDir /r "$INSTDIR\MTA\cgui\images\majorrp\map"   ; unused (maximap has its own map and blips)

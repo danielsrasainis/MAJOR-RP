@@ -254,6 +254,9 @@ MTAEXPORT int DoWinMain(HINSTANCE hLauncherInstance, MAYBE_UNUSED HINSTANCE hPre
 
     HINSTANCE hInstanceToUse = hLauncherInstance;
 
+    // Portland RP: from here on the message boxes of the launcher look like the ones in the game
+    SharedUtil::g_pfnMajorRpMessageBox = MajorRpMessageBox;
+
     // Show logo
     ShowSplash(hInstanceToUse);
 

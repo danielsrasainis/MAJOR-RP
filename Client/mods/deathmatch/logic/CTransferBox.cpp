@@ -11,6 +11,8 @@
 
 #include <StdInc.h>
 #include "majorrp_config.h"
+#include <algorithm>
+#include <cmath>
 
 #define TRANSFERBOX_HEIGHT         58
 #define TRANSFERBOX_ICONSIZE       20
@@ -42,58 +44,68 @@ CTransferBox::CTransferBox(TransferBoxType transferType) : m_GUI(g_pCore->GetGUI
 #endif
 }
 
-// MAJOR RP: download box v5 (Danex, 2026-11-28): bottom of the screen, only the header, the ring with the
-// percentage and "125 / 139 MB" under it. No resource names, speed, time left or cancel button.
+// Portland RP: download screen (design approved by Danex 2026-12-28, PortlandRP_logi_demo.html): the big DOWNLOADING
+// title, a slanted bar and "88 of 139 MB" under it. The sizes are for a 1920x1080 screen.
 void CTransferBox::CreateMajorRPWindow()
 {
-    const float R = 170;  // ring size
-    const float W = 400, H = 78 + R;
-    CVector2D   screenSize = m_GUI->GetResolution();
+    const CVector2D screenSize = m_GUI->GetResolution();
+    const float     fScale = std::min(screenSize.fX / 1100, screenSize.fY / 1080);
+    const float     W = 1000 * fScale;
+    const float     fTitleHeight = 162 * fScale;
+    const float     fBarY = 214 * fScale;
+    const float     fTextY = 252 * fScale;
+    const float     fTextHeight = std::max(20.0f, 30 * fScale);
+    const float     H = fTextY + fTextHeight + 2;
 
-    auto image = [&](std::unique_ptr<CGUIStaticImage>& img, CGUIElement* parent, const char* file, float x, float y, float w, float h) {
+    auto image = [&](std::unique_ptr<CGUIStaticImage>& img, CGUIElement* parent, const char* file, float x, float y, float w, float h)
+    {
         img.reset(m_GUI->CreateStaticImage(parent));
         img->SetFrameEnabled(false);
         img->LoadFromFile(file);
-        img->SetPosition(CVector2D(x, y));
-        img->SetSize(CVector2D(w, h));
+        img->SetPosition(CVector2D(std::floor(x), std::floor(y)));
+        img->SetSize(CVector2D(std::floor(w), std::floor(h)));
         img->SetProperty("MousePassThroughEnabled", "True");
     };
-    auto label = [&](std::unique_ptr<CGUILabel>& lbl, CGUIElement* parent, const char* text, const char* font, float x, float y, float w, float h,
-                     unsigned char r, unsigned char g, unsigned char b)
+    // Every text is there twice: a dark one behind it keeps it readable over a bright picture
+    auto label = [&](std::array<std::unique_ptr<CGUILabel>, 2>& labels, const char* text, CGUIHorizontalAlign align)
     {
-        lbl.reset(m_GUI->CreateLabel(parent, text));
-        lbl->SetFont(font);
-        lbl->SetPosition(CVector2D(x, y));
-        lbl->SetSize(CVector2D(w, h));
-        lbl->SetTextColor(r, g, b);
-        lbl->SetVerticalAlign(CGUI_ALIGN_VERTICALCENTER);
-        lbl->SetHorizontalAlign(CGUI_ALIGN_HORIZONTALCENTER);
+        for (int i = 0; i < 2; i++)
+        {
+            labels[i].reset(m_GUI->CreateLabel(m_card.get(), text));
+            labels[i]->SetFont("majorrp-stat");
+            labels[i]->SetPosition(CVector2D(static_cast<float>(2 - i), std::floor(fTextY) + 2 - i));
+            labels[i]->SetSize(CVector2D(std::floor(W) - 2, std::floor(fTextHeight)));
+            if (i)
+                labels[i]->SetTextColor(239, 230, 218);
+            else
+                labels[i]->SetTextColor(0, 0, 0);
+            labels[i]->SetVerticalAlign(CGUI_ALIGN_VERTICALCENTER);
+            labels[i]->SetHorizontalAlign(align);
+        }
     };
 
-    // Invisible container (fully transparent image) at the bottom centre of the screen
+    // Invisible container (fully transparent image)
     m_card.reset(m_GUI->CreateStaticImage());
     m_card->SetFrameEnabled(false);
     m_card->LoadFromFile("cgui\\images\\UI\\tb3_none.png");
-    m_card->SetPosition(CVector2D(screenSize.fX * 0.5f - W * 0.5f, screenSize.fY - H - 30));
-    m_card->SetSize(CVector2D(W, H));
+    m_card->SetPosition(CVector2D(std::floor((screenSize.fX - W) / 2), std::floor(616 * screenSize.fY / 1080)));
+    m_card->SetSize(CVector2D(std::floor(W), std::floor(H)));
     m_card->SetAlwaysOnTop(true);
     m_card->SetProperty("MousePassThroughEnabled", "True");
     m_card->SetVisible(false);
 
-    // "DOWNLOADING" + "MAJOR RP server files" (image, with letter spacing and a soft shadow)
-    image(m_header, m_card.get(), "cgui\\images\\UI\\tb3_header.png", 0, 0, W, 74);
+    image(m_header, m_card.get(), "cgui\\images\\UI\\dl_title.png", 0, 0, W, fTitleHeight);
 
-    // Ring with the percentage drawn in: ring/p000.png ... p100.png, swapped as the download moves
-    image(m_ring, m_card.get(), "cgui\\images\\UI\\ring\\p000.png", (W - R) / 2, 78, R, R);
-    m_ringFrame = 0;
-    // "125 / 139 MB" under the percentage, inside the ring (m_resourceName used to show the resource name)
-    label(m_resourceName, m_card.get(), "", "majorrp-stat", (W - 150) / 2, 78 + R / 2 + 12, 150, 18, 255, 140, 26);
-    // ESC opens the menu, where Disconnect cancels the download
+    // The bar has a slanted end, so there is a picture for every percent: bar/p000.png ... p100.png
+    image(m_bar, m_card.get(), "cgui\\images\\UI\\bar\\p000.png", 0, fBarY, W, std::max(12.0f, 26 * fScale));
+    m_barFrame = 0;
+    label(m_whatLabel, m_titleProgressPrefix == _("Map download progress:") ? "Map" : "Server files", CGUI_ALIGN_LEFT);
+    label(m_sizeLabel, "", CGUI_ALIGN_RIGHT);
 }
 
 void CTransferBox::SetCurrentName(const char* szName)
 {
-    // MAJOR RP: resource names are not shown (the line under the percentage shows the downloaded MB)
+    // MAJOR RP: resource names are not shown
     (void)szName;
 }
 
@@ -157,9 +169,6 @@ void CTransferBox::Hide()
     UpdateWindowVisibility();
 
     m_downloadTotalSize = 0;
-    m_lastTick = 0;
-    m_lastBytes = 0;
-    m_speed = 0;
 }
 
 void CTransferBox::SetDownloadProgress(uint64_t downloadedSizeTotal)
@@ -168,19 +177,20 @@ void CTransferBox::SetDownloadProgress(uint64_t downloadedSizeTotal)
     {
         const double fraction = m_downloadTotalSize ? std::min(1.0, static_cast<double>(downloadedSizeTotal) / m_downloadTotalSize) : 0.0;
         const int    iFrame = std::min(100, static_cast<int>(fraction * 100));
-        if (iFrame != m_ringFrame)
+        if (iFrame != m_barFrame)
         {
-            m_ringFrame = iFrame;
-            m_ring->LoadFromFile(SString("cgui\\images\\UI\\ring\\p%03d.png", iFrame));
+            m_barFrame = iFrame;
+            m_bar->LoadFromFile(SString("cgui\\images\\UI\\bar\\p%03d.png", iFrame));
         }
 
-        // "125 / 139 MB" (KB for small downloads)
-        if (m_downloadTotalSize >= 1024 * 1024)
-            m_resourceName->SetText(
-                SString("%d / %d MB", static_cast<int>(downloadedSizeTotal >> 20), static_cast<int>((m_downloadTotalSize + (1 << 20) - 1) >> 20)).c_str());
-        else
-            m_resourceName->SetText(
-                SString("%d / %d KB", static_cast<int>(downloadedSizeTotal >> 10), static_cast<int>((m_downloadTotalSize + 1023) >> 10)).c_str());
+        // "88 of 139 MB" (KB for small downloads)
+        const bool     bMega = m_downloadTotalSize >= 1024 * 1024;
+        const uint64_t uiUnit = bMega ? 1024 * 1024 : 1024;
+        const SString  strSize("%d of %d %s", static_cast<int>(std::min(downloadedSizeTotal, m_downloadTotalSize) / uiUnit),
+                               static_cast<int>((m_downloadTotalSize + uiUnit - 1) / uiUnit), bMega ? "MB" : "KB");
+        for (const auto& pLabel : m_sizeLabel)
+            if (pLabel->GetText() != strSize)
+                pLabel->SetText(strSize);
         return;
     }
 

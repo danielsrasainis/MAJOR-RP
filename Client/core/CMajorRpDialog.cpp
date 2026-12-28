@@ -12,6 +12,7 @@
 
 #include "StdInc.h"
 #include "CMajorRpDialog.h"
+#include "CMajorRpSound.h"
 #include <algorithm>
 
 extern CCore* g_pCore;
@@ -26,6 +27,8 @@ CMajorRpDialog::~CMajorRpDialog()
 void CMajorRpDialog::Show(const SMajorRpDialogContent& content, std::function<void(int)> onButton)
 {
     m_onButton = std::move(onButton);
+    if (!IsVisible())
+        MajorRpPlaySound(EMajorRpSound::POPUP);
     CGUI*           pGUI = g_pCore->GetGUI();
     const CVector2D vecScreen = pGUI->GetResolution();
     m_pPainter = std::make_unique<CMajorRpDialogPainter>(content, CalcMTASAPath("MTA\\cgui\\fonts\\"), vecScreen.fX, vecScreen.fY);
@@ -52,33 +55,38 @@ void CMajorRpDialog::Hide()
         m_pImage->SetVisible(false);
 }
 
-void CMajorRpDialog::Update()
+bool CMajorRpDialog::LoadPicture(CGUIStaticImage& image, CGUITexture& texture, const std::vector<unsigned long>& picture, int iWidth, int iHeight)
 {
     // The GUI library makes square textures and leaves the rest of them undefined, so fill the square here
-    const std::vector<unsigned long> picture = m_pPainter->Paint();
-    const int                        iWidth = m_pPainter->GetWidth();
-    const int                        iHeight = m_pPainter->GetHeight();
-    const int                        iSize = std::max({iWidth, iHeight, 1});
-    std::vector<unsigned long>       square(static_cast<size_t>(iSize) * iSize);
+    const int                  iSize = std::max({iWidth, iHeight, 1});
+    std::vector<unsigned long> square(static_cast<size_t>(iSize) * iSize);
     for (int y = 0; y < iHeight; y++)
         std::copy_n(&picture[static_cast<size_t>(y) * iWidth], iWidth, &square[static_cast<size_t>(y) * iSize]);
     try
     {
-        m_pTexture->LoadFromMemory(square.data(), iSize, iSize);
+        texture.LoadFromMemory(square.data(), iSize, iSize);
     }
     catch (...)
     {
-        return;  // no video memory: the last picture stays
+        return false;  // no video memory: the last picture stays
     }
-    m_pImage->LoadFromTexture(m_pTexture.get());
-    m_pImage->SetPosition(CVector2D(static_cast<float>(m_pPainter->GetX()), static_cast<float>(m_pPainter->GetY())), false);
-    m_pImage->SetSize(CVector2D(static_cast<float>(iSize), static_cast<float>(iSize)), false);
+    if (!image.LoadFromTexture(&texture))
+        return false;
+    image.SetSize(CVector2D(static_cast<float>(iSize), static_cast<float>(iSize)), false);
+    return true;
+}
+
+void CMajorRpDialog::Update()
+{
+    if (LoadPicture(*m_pImage, *m_pTexture, m_pPainter->Paint(), m_pPainter->GetWidth(), m_pPainter->GetHeight()))
+        m_pImage->SetPosition(CVector2D(static_cast<float>(m_pPainter->GetX()), static_cast<float>(m_pPainter->GetY())), false);
 }
 
 void CMajorRpDialog::Click(int iItem)
 {
     // The handler can close this window or show another text in it
     const std::function<void(int)> onButton = m_onButton;
+    MajorRpPlaySound(EMajorRpSound::CLICK);
     if (onButton)
         onButton(iItem);
     else
@@ -132,6 +140,8 @@ bool CMajorRpDialog::ProcessMessage(UINT uMsg, WPARAM wParam, float fMouseX, flo
             const int iItem = painter.HitTest(fMouseX, fMouseY);
             if (painter.SetHovered(iItem))
             {
+                if (iItem >= 0)
+                    MajorRpPlaySound(EMajorRpSound::HOVER);
                 pDialog->Update();
                 const char* szCursor = iItem >= 0 ? "MouseHand" : "MouseArrow";
                 pDialog->m_pImage->SetProperty("MouseCursorImage", SString("set:CGUI-Images image:%s", szCursor));

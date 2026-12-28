@@ -1286,6 +1286,9 @@ void ValidateGTAPath()
 //////////////////////////////////////////////////////////
 void CheckAntiVirusStatus()
 {
+#if MAJORRP_NO_ANTIVIRUS_WARNING
+    return;
+#endif
     if (Wine::IsRunningOnWine())
     {
         WriteDebugEvent("Skipping AV check under Wine");

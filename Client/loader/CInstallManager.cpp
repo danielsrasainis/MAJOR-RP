@@ -559,8 +559,12 @@ SString CInstallManager::_ShowCrashFailDialog()
     }
 
     strMessage = strMessage.Replace("\r", "").Replace("\n", "\r\n");
-    SString strResult = ShowCrashedDialog(g_hInstance, strMessage);
-    HideCrashedDialog();
+    SString strResult = MajorRpShowCrash(strMessage);
+    if (strResult.empty())
+    {
+        strResult = ShowCrashedDialog(g_hInstance, strMessage);
+        HideCrashedDialog();
+    }
 
     // Show OOM-specific information message box after crash dialog closes
     if (exceptionCode == CUSTOM_EXCEPTION_CODE_OOM)

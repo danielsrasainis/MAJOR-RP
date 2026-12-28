@@ -10,6 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "CMajorRpDialog.h"
+#include <algorithm>
+#include <cmath>
 
 using SharedUtil::CalcMTASAPath;
 using std::string;
@@ -43,8 +46,10 @@ CConsole::CConsole(CGUI* pManager, CGUIElement* pParent)
     CreateElements();
 
     // Add the eventhandlers we use
+#if !MAJORRP_MENU_SCENE  // Portland RP: fixed place and size, F8 or Escape closes it
     m_pWindow->SetCloseClickHandler(GUI_CALLBACK(&CConsole::OnCloseButtonClick, this));
     m_pWindow->SetSizedHandler(GUI_CALLBACK(&CConsole::OnWindowSize, this));
+#endif
 
     m_pInput->SetTextAcceptedHandler(GUI_CALLBACK(&CConsole::Edit_OnTextAccepted, this));
     m_pInput->SetMaxLength(MAX_CONSOLE_COMMAND_LENGTH);
@@ -408,6 +413,9 @@ void CConsole::SetNextAutoCompleteMatch()
 
 void CConsole::CreateElements(CGUIElement* pParent)
 {
+#if MAJORRP_MENU_SCENE
+    MajorRpCreateElements();
+#else
     // Adjust window size to resolution
     CVector2D ScreenSize = m_pManager->GetResolution();
     m_fWindowX *= ScreenSize.fX / NATIVE_RES_X;
@@ -445,7 +453,72 @@ void CConsole::CreateElements(CGUIElement* pParent)
     m_pInput->SetPosition(CVector2D(m_fWindowSpacer, HistorySize.fY + m_fWindowSpacer * 0.5f + m_fWindowSpacerTop));
     m_pInput->SetWidth(HistorySize.fX);
     m_pInput->SetHeight(m_fInputHeight);
+#endif
 }
+
+#if MAJORRP_MENU_SCENE
+// Design approved by Danex 2026-12-28 (PortlandRP_logi_demo.html). The sizes are for a 1920x1080 screen.
+void CConsole::MajorRpCreateElements()
+{
+    using namespace MajorRpLook;
+    constexpr float WIDTH = 1240;
+    constexpr float HEIGHT = 640;
+    constexpr float MARGIN = 34;
+    constexpr float INPUT_HEIGHT = 56;
+    constexpr float INPUT_Y = HEIGHT - 26 - INPUT_HEIGHT;
+    constexpr float TEXT_Y = 60;
+
+    const CVector2D vecScreen = m_pManager->GetResolution();
+    const float     fScale = std::clamp(std::min(vecScreen.fX / 1360, vecScreen.fY / 1080), 0.5f, 2.5f);
+    const SString   strFontDir = CalcMTASAPath("MTA\\cgui\\fonts\\");
+
+    // The picture
+    m_pWindow = reinterpret_cast<CGUIStaticImage*>(m_pManager->CreateStaticImage());
+    m_pWindow->SetFrameEnabled(false);
+    m_pWindow->SetVisible(false);
+    m_pWindow->SetAlwaysOnTop(true);
+    m_pMajorRpTexture.reset(m_pManager->CreateTexture());
+
+    int            iBoxY = 0;
+    CMajorRpCanvas canvas;
+    if (canvas.Create(static_cast<int>(WIDTH * fScale), static_cast<int>(HEIGHT * fScale), strFontDir, fScale))
+    {
+        canvas.Fill(COLOR_PANEL);
+        canvas.Shape({MARGIN, INPUT_Y, WIDTH - 2 * MARGIN, INPUT_HEIGHT}, 4, 0, COLOR_BUTTON);
+        canvas.Shape({MARGIN, INPUT_Y + INPUT_HEIGHT - 3, WIDTH - 2 * MARGIN, 3}, 0, 0, COLOR_ORANGE);
+        const CMajorRpCanvas::SSticker title = CMajorRpCanvas::MakeSticker("CONSOLE", 76 * fScale, WIDTH * fScale, strFontDir);
+        iBoxY = title.iHeight * 62 / 100;
+        const std::vector<unsigned long> picture = CMajorRpCanvas::Compose(canvas, title, static_cast<int>(28 * fScale), iBoxY, PANEL_CORNER * fScale);
+        CMajorRpDialog::LoadPicture(*m_pWindow, *m_pMajorRpTexture, picture, canvas.GetWidth(), canvas.GetHeight() + iBoxY);
+    }
+    m_pWindow->SetPosition(CVector2D(std::floor(60 * fScale), std::max(0.0f, std::floor(60 * fScale) - iBoxY / 2)), false);
+
+    // Readable on every screen; the stock font has one size for all of them
+    const char* szFont = "default-normal";
+    try
+    {
+        if (m_pManager->CreateFnt("majorrp-console", "cgui/fonts/PRP-Roboto-Regular.ttf", std::max(8, static_cast<int>(13 * fScale))))
+            szFont = "majorrp-console";
+    }
+    catch (...)
+    {
+    }
+
+    // The text and the input have no frame of their own (property of the skin)
+    const auto place = [&](CGUIElement* pElement, float x, float y, float w, float h)
+    {
+        pElement->SetPosition(CVector2D(std::floor(x * fScale), std::floor(y * fScale) + iBoxY), false);
+        pElement->SetSize(CVector2D(std::floor(w * fScale), std::floor(h * fScale)), false);
+        pElement->SetFont(szFont);
+        pElement->SetProperty("FrameColour", "00FFFFFF");
+    };
+    m_pHistory = reinterpret_cast<CGUIMemo*>(m_pManager->CreateMemo(m_pWindow));
+    place(m_pHistory, MARGIN - 8, TEXT_Y, WIDTH - 2 * MARGIN + 16, INPUT_Y - TEXT_Y - 12);
+    m_pHistory->SetReadOnly(true);
+    m_pInput = reinterpret_cast<CGUIEdit*>(m_pManager->CreateEdit(m_pWindow));
+    place(m_pInput, MARGIN + 8, INPUT_Y, WIDTH - 2 * MARGIN - 16, INPUT_HEIGHT - 3);
+}
+#endif
 
 void CConsole::DestroyElements()
 {
@@ -455,37 +528,53 @@ void CConsole::DestroyElements()
 
 CVector2D CConsole::GetPosition()
 {
+#if MAJORRP_MENU_SCENE
+    return m_vecMajorRpStoredPos;
+#else
     if (m_pWindow)
     {
         return m_pWindow->GetPosition();
     }
     return CVector2D();
+#endif
 }
 
 void CConsole::SetPosition(CVector2D& vecPosition)
 {
+#if MAJORRP_MENU_SCENE
+    m_vecMajorRpStoredPos = vecPosition;
+#else
     if (m_pWindow)
     {
         m_pWindow->SetPosition(vecPosition);
     }
+#endif
 }
 
 CVector2D CConsole::GetSize()
 {
+#if MAJORRP_MENU_SCENE
+    return m_vecMajorRpStoredSize;
+#else
     if (m_pWindow)
     {
         return m_pWindow->GetSize();
     }
     return CVector2D();
+#endif
 }
 
 void CConsole::SetSize(CVector2D& vecSize)
 {
+#if MAJORRP_MENU_SCENE
+    m_vecMajorRpStoredSize = vecSize;
+#else
     if (m_pWindow)
     {
         // OnWindowSize should do the rest
         m_pWindow->SetSize(vecSize);
     }
+#endif
 }
 
 bool CConsole::OnWindowSize(CGUIElement* pElement)

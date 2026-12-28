@@ -9,8 +9,12 @@
  *
  *****************************************************************************/
 
-#include "StdInc.h"
-#include "CMajorRpDialog.h"
+// No StdInc.h: the launcher uses this file too
+#ifndef NOMINMAX
+    #define NOMINMAX
+#endif
+#include <windows.h>
+#include "CMajorRpDialogPainter.h"
 #include <algorithm>
 #include <cmath>
 
@@ -83,7 +87,7 @@ SMajorRpRect CMajorRpDialogPainter::GetEditRect() const
 
 int CMajorRpDialogPainter::HitTest(float fScreenX, float fScreenY) const
 {
-    const float x = (fScreenX - m_iX - m_iBoxX) / m_fScale;
+    const float x = (fScreenX - m_iX) / m_fScale;
     const float y = (fScreenY - m_iY - m_iBoxY) / m_fScale;
     for (int i = 0; i < static_cast<int>(m_buttonWidths.size()); i++)
         if (GetButtonRect(i).Contains(x, y))
@@ -107,9 +111,8 @@ bool CMajorRpDialogPainter::SetCaret(bool bVisible)
 
 std::vector<unsigned long> CMajorRpDialogPainter::Paint()
 {
-    std::vector<unsigned long> picture(static_cast<size_t>(m_iWidth) * m_iHeight);
     if (!m_canvas.IsReady())
-        return picture;
+        return std::vector<unsigned long>(static_cast<size_t>(m_iWidth) * m_iHeight);
 
     m_canvas.Fill(COLOR_PANEL);
     m_canvas.Text(m_content.strMessage, CMajorRpCanvas::FONT_NORMAL, COLOR_TEXT, {PADDING, TEXT_TOP, BOX_WIDTH - 2 * PADDING, m_fTextHeight + 2},
@@ -134,42 +137,5 @@ std::vector<unsigned long> CMajorRpDialogPainter::Paint()
                       CMajorRpCanvas::ALIGN_CENTER, SKEW);
     }
 
-    // The box...
-    const unsigned long* pBox = m_canvas.GetPixels();
-    const int            iBoxWidth = m_canvas.GetWidth();
-    const int            iBoxHeight = m_canvas.GetHeight();
-    const float          fCorner = PANEL_CORNER * m_fScale;
-    for (int y = 0; y < iBoxHeight; y++)
-    {
-        for (int x = 0; x < iBoxWidth; x++)
-        {
-            const float         f = Coverage(x + 0.5f - iBoxWidth / 2.0f, y + 0.5f - iBoxHeight / 2.0f, iBoxWidth / 2.0f, iBoxHeight / 2.0f, fCorner);
-            const unsigned long alpha = static_cast<unsigned long>(PANEL_ALPHA * f + 0.5f);
-            picture[static_cast<size_t>(y + m_iBoxY) * m_iWidth + x + m_iBoxX] = (alpha << 24) | (pBox[static_cast<size_t>(y) * iBoxWidth + x] & 0xFFFFFF);
-        }
-    }
-
-    // ... and the title over its upper edge
-    const int iTitleX = m_iBoxX + static_cast<int>(36 * m_fScale) - m_title.iLeft;
-    for (int y = 0; y < m_title.iHeight && y < m_iHeight; y++)
-    {
-        for (int x = std::max(0, -iTitleX); x < m_title.iWidth && x + iTitleX < m_iWidth; x++)
-        {
-            const unsigned long over = m_title.pixels[static_cast<size_t>(y) * m_title.iWidth + x];  // premultiplied
-            unsigned long&      pixel = picture[static_cast<size_t>(y) * m_iWidth + x + iTitleX];
-            const float         fOver = (over >> 24) / 255.0f;
-            const float         fUnder = (pixel >> 24) / 255.0f * (1 - fOver);
-            const float         fAlpha = fOver + fUnder;
-            if (fOver <= 0)
-                continue;
-            unsigned long result = static_cast<unsigned long>(fAlpha * 255 + 0.5f) << 24;
-            for (int iShift = 0; iShift < 24; iShift += 8)
-            {
-                const float fValue = (((over >> iShift) & 0xFF) + ((pixel >> iShift) & 0xFF) * fUnder) / fAlpha;
-                result |= static_cast<unsigned long>(std::min(255.0f, fValue + 0.5f)) << iShift;
-            }
-            pixel = result;
-        }
-    }
-    return picture;
+    return CMajorRpCanvas::Compose(m_canvas, m_title, static_cast<int>(36 * m_fScale), m_iBoxY, PANEL_CORNER * m_fScale);
 }
