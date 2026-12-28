@@ -72,7 +72,10 @@ bool CMajorRpDialog::LoadPicture(CGUIStaticImage& image, CGUITexture& texture, c
     }
     if (!image.LoadFromTexture(&texture))
         return false;
-    image.SetSize(CVector2D(static_cast<float>(iSize), static_cast<float>(iSize)), false);
+    // Without this the library never makes an element bigger than the screen, and a wide square picture gets squashed
+    const CVector2D vecSize(static_cast<float>(iSize), static_cast<float>(iSize));
+    image.SetMaximumSize(vecSize);
+    image.SetSize(vecSize, false);
     return true;
 }
 

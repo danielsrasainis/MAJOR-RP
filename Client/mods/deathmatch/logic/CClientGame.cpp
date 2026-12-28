@@ -7423,7 +7423,7 @@ std::uint8_t CClientGame::TryGetCurrentWeapon(CClientPlayer* player)
 // Writes why loading stopped to the F8 console (and console.log) so problems can be found
 static void MajorRpModelLog(const char* szText)
 {
-    g_pCore->GetConsole()->Printf("[MAJOR RP] Built-in models: %s", szText);
+    g_pCore->GetConsole()->Printf("[Portland RP] Built-in models: %s", szText);
     AddReportLog(9851, SString("MAJOR RP built-in models: %s", szText));
 }
 

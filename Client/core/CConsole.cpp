@@ -228,8 +228,9 @@ bool CConsole::Edit_OnTextAccepted(CGUIElement* pElement)
     m_pInput->SetText("");
     ResetHistoryChanges();
 
-    // Add the text to the history buffer.
-    // Echo ( strInput.c_str () );
+    // Portland RP: show what was sent. Most commands answer nothing, so it looked as if Enter did nothing (Danex 2026-12-28)
+    if (!strInput.empty())
+        Echo(("> " + strInput).c_str());
 
     // Write to console log
     CConsoleLogger::GetSingleton().LinePrintf("[Input]  : %s", strInput.c_str());
