@@ -1902,6 +1902,9 @@ int LaunchGame(SString strCmdLine)
         sanitizedCmdLine = SString("mtasa://%s", *strPostUpdateConnect);
     }
 
+    // Portland RP: the logo fades out first, then the game starts (Danex, 2026-12-28)
+    WaitForSplashFade();
+
     // Launch GTA using CreateProcess
     // Note: Our Debugger mode (DEBUG_ONLY_THIS_PROCESS) can capture fail-fast crashes
     // (like 0xC0000374, 0xC0000409, Subcode: 0x7 FAST_FAIL_FATAL_APP_EXIT, "abort" signal @ minkernel\crts\ucrt\src\appcrt\startup\abort.cpp)

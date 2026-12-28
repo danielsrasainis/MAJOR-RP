@@ -49,6 +49,9 @@
 // 1 = never draw MTA's grey loading spinner with the % at the bottom (our own download box shows progress)
 #define MAJORRP_HIDE_PROGRESS_SPINNER 1
 
+// Start-up logo: fade in and fade out take this long each (milliseconds). The game starts after the logo is gone.
+#define MAJORRP_SPLASH_FADE_MS 1400
+
 // About window
 #define MAJORRP_OWNER_NAME  "Danex"
 #define MAJORRP_DISCORD_URL "discord.gg/zcUs9YxCEm"

@@ -14,6 +14,7 @@
 
 void ShowSplash(HINSTANCE instance);
 void HideSplash();
+void WaitForSplashFade();
 void SuspendSplash();
 void ResumeSplash();
 

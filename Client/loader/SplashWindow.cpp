@@ -13,7 +13,10 @@
  *****************************************************************************/
 
 #include "resource.h"
+#include "majorrp_config.h"
+#include <atomic>
 #include <chrono>
+#include <vector>
 
 static UINT GetWindowDpi(HWND window);
 static SIZE GetPrimaryMonitorSize();
@@ -27,6 +30,9 @@ using hrc = std::chrono::high_resolution_clock;
 //
 ///////////////////////////////////////////////////////////////////////////
 
+// Portland RP: the splash is only the logo, without a card, text or loading bar, in the middle of the
+// screen. It fades in and fades out again with the same effect; the game is launched when it is gone (Danex, 2026-12-28).
+// The window needs per-pixel transparency, so it is drawn with UpdateLayeredWindow instead of WM_PAINT.
 class Splash final
 {
 public:
@@ -37,37 +43,32 @@ public:
     void ReleaseDeviceResources();
 
     bool Update();
-    void Paint(HDC windowContext, bool drawBackground) const;
-    void UpdateLoadingBar();
+    void UpdateFade();
     void OnDestroy();
 
     void Show() const;
     void Hide() const;
     void BringToFront() const;
 
+    bool HasFadedOut() const { return m_fadedOut; }
+
 private:
+    void Present(BYTE alpha) const;
+
     WNDCLASS m_windowClass{};
     HWND     m_window{};
+    int      m_x{};
+    int      m_y{};
     int      m_width{};
     int      m_height{};
 
-    // Background bitmap
-    HBITMAP m_bgBitmap{};
-    HDC     m_bgContext{};
+    // Logo, premultiplied 32-bit colour, already scaled to the window size
+    HBITMAP m_logoBitmap{};
+    HGDIOBJ m_logoPrevious{};
+    HDC     m_logoContext{};
 
-    // Loading bar bitmap
-    hrc::time_point m_barLastUpdate{};
-    HBITMAP         m_barBitmap{};
-    HDC             m_barContext{};
-    HRGN            m_barRegion{};
-    int             m_barWidth{};
-    int             m_barHeight{};
-    int             m_barX{};
-    int             m_barY{};
-
-    // Portland RP: the card fades in (like the old menu logo) instead of popping up
-    hrc::time_point m_fadeStart{};
-    BYTE            m_fadeAlpha{};
+    hrc::time_point   m_fadeStart{};
+    std::atomic<bool> m_fadedOut{false};  // read by the main thread in WaitForSplashFade
 };
 
 static Splash g_splash{};
@@ -79,17 +80,6 @@ static long CALLBACK HandleSplashWindowMessage(HWND window, UINT message, WPARAM
 {
     if (message == WM_ERASEBKGND)
         return 1;
-
-    if (message == WM_PAINT)
-    {
-        PAINTSTRUCT ps{};
-        HDC         windowContext = BeginPaint(window, &ps);
-        {
-            g_splash.Paint(windowContext, ps.rcPaint.top == 0);
-        }
-        EndPaint(window, &ps);
-        return 0;
-    }
 
     if (message == WM_DESTROY)
     {
@@ -124,9 +114,9 @@ bool Splash::CreateSplashWindow(HINSTANCE instance)
             return false;
     }
 
-    // Portland RP: WS_EX_LAYERED so the whole card can fade in (see UpdateLoadingBar)
-    HWND window = CreateWindowExA(WS_EX_TOPMOST | WS_EX_LAYERED, windowClass.lpszClassName, "Portland RP", WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
-                                  CW_USEDEFAULT, NULL, NULL, instance, NULL);
+    // WS_EX_LAYERED for the transparent logo, WS_EX_TRANSPARENT so the invisible window never blocks a mouse click
+    HWND window = CreateWindowExA(WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT, windowClass.lpszClassName, "Portland RP", WS_POPUP, CW_USEDEFAULT,
+                                  CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, NULL, NULL, instance, NULL);
 
     if (window == nullptr)
     {
@@ -134,27 +124,17 @@ bool Splash::CreateSplashWindow(HINSTANCE instance)
         return false;
     }
 
-    // The source bitmap is 1000x500. Portland RP: shown at 3/4 size (750x375 at 100% Windows scaling,
-    // was half size) so the logo is easy to see (Danex, 2026-12-01).
+    // Same shape as splash.bmp (1080x713)
     SIZE monitorSize = GetPrimaryMonitorSize();
     UINT dpi = GetWindowDpi(window);
-    m_width = ScaleToDpi(750, dpi);
-    m_height = ScaleToDpi(375, dpi);
-    int x = (monitorSize.cx - m_width) / 2;
-    int y = (monitorSize.cy - m_height) / 2;
-    MoveWindow(window, x, y, m_width, m_height, TRUE);
-    SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);  // start invisible, fades in
-    m_fadeStart = hrc::now();
-    m_fadeAlpha = 0;
-    ShowWindow(window, SW_SHOW);
+    m_width = ScaleToDpi(640, dpi);
+    m_height = MulDiv(m_width, 713, 1080);
+    m_x = (monitorSize.cx - m_width) / 2;
+    m_y = (monitorSize.cy - m_height) / 2;
 
-    // Calculate the position and size of the loading bar: a thin moving orange line along the bottom
-    // edge of the card (rows 490-499 of splash.bmp are kept black for it).
-    m_barLastUpdate = hrc::now();
-    m_barX = {};
-    m_barY = ScaleToDpi(368, dpi);
-    m_barWidth = m_width;
-    m_barHeight = ScaleToDpi(5, dpi) + 1;  // We add 1 pixel because scaling can cause the bar to be too small.
+    // Nothing is visible until the first UpdateLayeredWindow call. Showing the window here keeps the loader in the
+    // foreground, so Windows lets the game window come to the front later.
+    ShowWindow(window, SW_SHOW);
 
     m_windowClass = windowClass;
     m_window = window;
@@ -182,7 +162,7 @@ void Splash::DestroySplashWindow()
 }
 
 /**
- * @brief Creates the device context and bitmap with the stretched splash image for rendering.
+ * @brief Loads the logo and scales it to the window size.
  */
 bool Splash::CreateDeviceResources()
 {
@@ -191,156 +171,120 @@ bool Splash::CreateDeviceResources()
 
     ReleaseDeviceResources();
 
-    HBITMAP backgroundResource = LoadBitmap(m_windowClass.hInstance, MAKEINTRESOURCE(IDB_BITMAP1));
-    if (backgroundResource == nullptr)
+    // LR_CREATEDIBSECTION keeps the alpha channel of the 32-bit bitmap
+    HBITMAP resource =
+        static_cast<HBITMAP>(LoadImageA(m_windowClass.hInstance, MAKEINTRESOURCEA(IDB_BITMAP1), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION | LR_DEFAULTCOLOR));
+    if (resource == nullptr)
         return false;
 
-    HBITMAP barResource = LoadBitmap(m_windowClass.hInstance, MAKEINTRESOURCE(IDB_BITMAP2));
-    if (barResource == nullptr)
+    HDC screen = GetDC(nullptr);
+    if (screen == nullptr)
     {
-        DeleteObject(backgroundResource);
+        DeleteObject(resource);
         return false;
     }
 
-    HDC windowContext = GetDC(m_window);
-    if (windowContext == nullptr)
-    {
-        DeleteObject(barResource);
-        DeleteObject(backgroundResource);
-        return false;
-    }
-
-    HDC sourceContext = CreateCompatibleDC(windowContext);
-    if (sourceContext == nullptr)
-    {
-        ReleaseDC(m_window, windowContext);
-        DeleteObject(barResource);
-        DeleteObject(backgroundResource);
-        return false;
-    }
-
-    HBITMAP bgBitmap{};
-    HDC     bgContext{};
-    HBITMAP barBitmap{};
-    HDC     barContext{};
-    HRGN    barRegion{};
-    bool    success = false;
-
-    BITMAP source{};
+    bool success = false;
 
     do
     {
-        SelectObject(sourceContext, backgroundResource);
-
-        bgBitmap = CreateCompatibleBitmap(windowContext, m_width, m_height);
-        if (bgBitmap == nullptr)
+        BITMAP source{};
+        if (!GetObject(resource, sizeof(source), &source) || source.bmBitsPixel != 32)
             break;
 
-        bgContext = CreateCompatibleDC(windowContext);
-        if (bgContext == nullptr)
+        const int sourceWidth = source.bmWidth;
+        const int sourceHeight = source.bmHeight;
+
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(info.bmiHeader);
+        info.bmiHeader.biWidth = sourceWidth;
+        info.bmiHeader.biHeight = -sourceHeight;  // top-down
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+
+        std::vector<BYTE> pixels(static_cast<size_t>(sourceWidth) * sourceHeight * 4);
+        if (GetDIBits(screen, resource, 0, sourceHeight, pixels.data(), &info, DIB_RGB_COLORS) != sourceHeight)
             break;
 
-        SelectObject(bgContext, bgBitmap);
-
-        if (!GetObject(backgroundResource, sizeof(source), &source))
+        void* target = nullptr;
+        info.bmiHeader.biWidth = m_width;
+        info.bmiHeader.biHeight = -m_height;
+        m_logoBitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &target, nullptr, 0);
+        if (m_logoBitmap == nullptr || target == nullptr)
             break;
 
-        SetStretchBltMode(bgContext, HALFTONE);
-        if (!StretchBlt(bgContext, 0, 0, m_width, m_height, sourceContext, 0, 0, source.bmWidth, source.bmHeight, SRCCOPY))
+        // Scaled by hand because StretchBlt loses the alpha channel: 2x2 bilinear samples per pixel. The colours are
+        // premultiplied, so averaging them doesn't put a dark or light line around the logo.
+        BYTE* out = static_cast<BYTE*>(target);
+        for (int y = 0; y < m_height; ++y)
+        {
+            for (int x = 0; x < m_width; ++x, out += 4)
+            {
+                float sum[4]{};
+                for (int sample = 0; sample < 4; ++sample)
+                {
+                    const float sx = std::max(0.0f, (x + 0.25f + 0.5f * (sample & 1)) * sourceWidth / m_width - 0.5f);
+                    const float sy = std::max(0.0f, (y + 0.25f + 0.5f * (sample >> 1)) * sourceHeight / m_height - 0.5f);
+                    const int   x0 = std::min(static_cast<int>(sx), sourceWidth - 1);
+                    const int   y0 = std::min(static_cast<int>(sy), sourceHeight - 1);
+                    const int   x1 = std::min(x0 + 1, sourceWidth - 1);
+                    const int   y1 = std::min(y0 + 1, sourceHeight - 1);
+                    const float fx = sx - x0;
+                    const float fy = sy - y0;
+                    const BYTE* p00 = &pixels[(static_cast<size_t>(y0) * sourceWidth + x0) * 4];
+                    const BYTE* p10 = &pixels[(static_cast<size_t>(y0) * sourceWidth + x1) * 4];
+                    const BYTE* p01 = &pixels[(static_cast<size_t>(y1) * sourceWidth + x0) * 4];
+                    const BYTE* p11 = &pixels[(static_cast<size_t>(y1) * sourceWidth + x1) * 4];
+                    for (int c = 0; c < 4; ++c)
+                        sum[c] += (p00[c] * (1 - fx) + p10[c] * fx) * (1 - fy) + (p01[c] * (1 - fx) + p11[c] * fx) * fy;
+                }
+                for (int c = 0; c < 4; ++c)
+                    out[c] = static_cast<BYTE>(sum[c] * 0.25f + 0.5f);
+            }
+        }
+
+        m_logoContext = CreateCompatibleDC(screen);
+        if (m_logoContext == nullptr)
             break;
 
-        SelectObject(sourceContext, barResource);
-
-        barBitmap = CreateCompatibleBitmap(windowContext, m_barWidth, m_barHeight);
-        if (barBitmap == nullptr)
-            break;
-
-        barContext = CreateCompatibleDC(windowContext);
-        if (barContext == nullptr)
-            break;
-
-        SelectObject(barContext, barBitmap);
-
-        if (!GetObject(barResource, sizeof(source), &source))
-            break;
-
-        SetStretchBltMode(barContext, HALFTONE);
-        if (!StretchBlt(barContext, 0, 0, m_barWidth, m_barHeight, sourceContext, 0, 0, source.bmWidth, source.bmHeight, SRCCOPY))
-            break;
-
-        barRegion = CreateRectRgn(0, m_barY, m_width, m_barY + m_barHeight);
-        if (barRegion == nullptr)
-            break;
-
+        m_logoPrevious = SelectObject(m_logoContext, m_logoBitmap);
         success = true;
     } while (false);
 
-    DeleteDC(sourceContext);
-    ReleaseDC(m_window, windowContext);
-    DeleteObject(barResource);
-    DeleteObject(backgroundResource);
+    ReleaseDC(nullptr, screen);
+    DeleteObject(resource);
 
     if (!success)
-    {
-        if (barRegion)
-            DeleteObject(barRegion);
-        if (barContext)
-            DeleteDC(barContext);
-        if (barBitmap)
-            DeleteObject(barBitmap);
-        if (bgContext)
-            DeleteDC(bgContext);
-        if (bgBitmap)
-            DeleteObject(bgBitmap);
-        return false;
-    }
+        ReleaseDeviceResources();
 
-    m_bgBitmap = bgBitmap;
-    m_bgContext = bgContext;
-    m_barBitmap = barBitmap;
-    m_barContext = barContext;
-    m_barRegion = barRegion;
-    return true;
+    m_fadeStart = hrc::now();  // the fade starts when the logo is ready to be drawn
+    return success;
 }
 
 /**
- * @brief Releases the device context and bitmaps used for rendering.
+ * @brief Releases the logo.
  */
 void Splash::ReleaseDeviceResources()
 {
-    if (m_bgContext)
+    if (m_logoContext)
     {
-        DeleteDC(m_bgContext);
-        m_bgContext = {};
+        if (m_logoPrevious)
+            SelectObject(m_logoContext, m_logoPrevious);
+        DeleteDC(m_logoContext);
+        m_logoContext = {};
+        m_logoPrevious = {};
     }
 
-    if (m_bgBitmap)
+    if (m_logoBitmap)
     {
-        DeleteObject(m_bgBitmap);
-        m_bgBitmap = {};
-    }
-
-    if (m_barContext)
-    {
-        DeleteDC(m_barContext);
-        m_barContext = {};
-    }
-
-    if (m_barBitmap)
-    {
-        DeleteObject(m_barBitmap);
-        m_barBitmap = {};
-    }
-
-    if (m_barRegion != nullptr)
-    {
-        DeleteObject(m_barRegion);
-        m_barRegion = {};
+        DeleteObject(m_logoBitmap);
+        m_logoBitmap = {};
     }
 }
 
 /**
- * @brief Polls the splash window message queue and updates the loading bar.
+ * @brief Polls the splash window message queue and updates the logo fade.
  */
 bool Splash::Update()
 {
@@ -361,7 +305,7 @@ bool Splash::Update()
         }
     }
 
-    UpdateLoadingBar();
+    UpdateFade();
     return true;
 }
 
@@ -374,67 +318,35 @@ void Splash::OnDestroy()
 }
 
 /**
- * @brief Renders the splash window.
- * @param windowContext The device context of the window.
- * @param drawBackground If true, the background must be drawn.
+ * @brief Draws the logo.
+ * @param alpha Opacity of the whole logo.
  */
-void Splash::Paint(HDC windowContext, bool drawBackground) const
+void Splash::Present(BYTE alpha) const
 {
-    if (drawBackground)
-    {
-        SelectClipRgn(windowContext, nullptr);
-        BitBlt(windowContext, 0, 0, m_width, m_height, m_bgContext, 0, 0, SRCCOPY);
-    }
-
-    SelectClipRgn(windowContext, m_barRegion);
-
-    if (m_barX > 0)
-        BitBlt(windowContext, 0, m_barY, m_width, m_height, m_barContext, m_width - m_barX, 0, SRCCOPY);
-
-    BitBlt(windowContext, m_barX, m_barY, m_width, m_height, m_barContext, 0, 0, SRCCOPY);
+    POINT         position{m_x, m_y};
+    SIZE          size{m_width, m_height};
+    POINT         origin{};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
+    UpdateLayeredWindow(m_window, nullptr, &position, &size, m_logoContext, &origin, 0, &blend, ULW_ALPHA);
 }
 
 /**
- * @brief Updates the progress of the loading bar and invalidates the loading bar region of the window.
+ * @brief Fades the logo in and, with the same speed and curve mirrored, out again.
+ *        Afterwards the window stays open but invisible until the game window is there (see ShowWindow above).
  */
-void Splash::UpdateLoadingBar()
+void Splash::UpdateFade()
 {
-    constexpr int       PIXELS_PER_UPDATE = 3;
-    constexpr long long UPDATE_RATE_IN_MS = 16;
-
-    const hrc::time_point now = hrc::now();
-
-    // Portland RP: fade the card in over 0.9 seconds (smoothstep, the curve the old menu logo used)
-    if (m_fadeAlpha < 255 && m_window)
-    {
-        float t = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_fadeStart).count() / 900.0f;
-        if (t > 1.0f)
-            t = 1.0f;
-        const BYTE  alpha = static_cast<BYTE>(255.0f * t * t * (3 - 2 * t) + 0.5f);
-        if (alpha != m_fadeAlpha)
-        {
-            m_fadeAlpha = alpha;
-            SetLayeredWindowAttributes(m_window, 0, alpha, LWA_ALPHA);
-        }
-    }
-
-    const long long       elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_barLastUpdate).count();
-
-    if (elapsed < UPDATE_RATE_IN_MS)
+    if (m_fadedOut || !m_window)
         return;
 
-    const long long numUpdates = elapsed / UPDATE_RATE_IN_MS;
-    m_barLastUpdate += std::chrono::milliseconds(numUpdates * UPDATE_RATE_IN_MS);
+    const float elapsed = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(hrc::now() - m_fadeStart).count());
 
-    const long long delta = static_cast<long long>(PIXELS_PER_UPDATE) * numUpdates;
-    if (m_width > 0)
-        m_barX = static_cast<int>((static_cast<long long>(m_barX) + delta) % m_width);
-    else
-        m_barX = 0;
+    // 0 -> 1 while it appears, 1 -> 0 while it disappears
+    const float t = std::max(0.0f, std::min(elapsed, 2.0f * MAJORRP_SPLASH_FADE_MS - elapsed) / MAJORRP_SPLASH_FADE_MS);
+    Present(static_cast<BYTE>(255 * t * t * (3 - 2 * t) + 0.5f));
 
-    // Only invalidate the loading bar region to avoid flickering.
-    RECT invalidate{0, m_barY, m_width, m_barY + m_barHeight};
-    InvalidateRect(m_window, &invalidate, FALSE);
+    if (elapsed >= 2.0f * MAJORRP_SPLASH_FADE_MS)
+        m_fadedOut = true;
 }
 
 /**
@@ -611,14 +523,31 @@ void SplashThread::PostRun()
 
 void ShowSplash(HINSTANCE instance)
 {
+    // The logo is shown once per start. The loader calls this several times "to make sure it is showing".
+    static bool shown = false;
+
     if (g_splashThread.Exists())
     {
         g_splash.BringToFront();
     }
-    else
+    else if (!shown)
     {
+        shown = true;
         g_splashThread.Create(instance);
     }
+}
+
+/**
+ * @brief Waits until the logo has faded out, so the game starts after it.
+ *        Returns right away if there is no logo (a dialog closed it, or it could not be created).
+ */
+void WaitForSplashFade()
+{
+    // The limit is only a safety net: the game must start even if the splash thread hangs
+    const ULONGLONG giveUp = GetTickCount64() + 2 * MAJORRP_SPLASH_FADE_MS + 1000;
+
+    while (g_splashThread.Exists() && !g_splash.HasFadedOut() && GetTickCount64() < giveUp)
+        Sleep(10);
 }
 
 void HideSplash()
@@ -677,8 +606,9 @@ static SIZE GetPrimaryMonitorSize()
     monitorInfo.cbSize = sizeof(monitorInfo);
     GetMonitorInfo(primaryMonitor, &monitorInfo);
 
-    const RECT& work = monitorInfo.rcWork;
-    return {work.right - work.left, work.bottom - work.top};
+    // Portland RP: the whole monitor, not the area without the taskbar, so the logo is exactly in the middle
+    const RECT& area = monitorInfo.rcMonitor;
+    return {area.right - area.left, area.bottom - area.top};
 }
 
 /**
