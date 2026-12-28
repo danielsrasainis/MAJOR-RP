@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "CMajorRpLoadReport.h"
 #include <net/SyncStructures.h>
 #include <game/C3DMarkers.h>
 #include <game/CAnimBlendAssocGroup.h>
@@ -1368,6 +1369,7 @@ void CClientGame::DoPulses()
 
         // Pulse DownloadFiles if we're transferring stuff
         GetResourceFileDownloadManager()->DoPulse();
+        MajorRpLoadReportPulse();
         DownloadSingularResourceFiles();
         GetRemoteCalls()->ProcessQueuedFiles();
     }

@@ -11,6 +11,7 @@
 
 #include "StdInc.h"
 #include "majorrp_config.h"
+#include "CMajorRpLoadReport.h"
 #include <game/CClock.h>
 #include <game/CFireManager.h>
 #include <game/CGarage.h>
@@ -255,6 +256,7 @@ void CPacketHandler::Packet_ServerConnected(NetBitStreamInterface& bitStream)
         RaiseProtocolError(1);
         return;
     }
+    MajorRpLoadReportStart();
 
     /*
      * We *REALLY* need to use the CPlayerJoinCompletePacket class here

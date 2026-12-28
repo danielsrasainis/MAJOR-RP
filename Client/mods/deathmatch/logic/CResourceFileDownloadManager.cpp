@@ -9,6 +9,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "CMajorRpLoadReport.h"
 
 ///////////////////////////////////////////////////////////////
 //
@@ -45,6 +46,7 @@ void CResourceFileDownloadManager::AddPendingFileDownload(CDownloadableResource*
     m_PendingFileDownloadList.push_back(pResourceFile);
     pResourceFile->SetIsWaitingForDownload(true);
     AddDownloadSize(pResourceFile->GetDownloadSize());
+    MajorRpLoadReportDownload(pResourceFile->GetDownloadSize());
 }
 
 ///////////////////////////////////////////////////////////////
@@ -175,6 +177,8 @@ void CResourceFileDownloadManager::DoPulse()
 
             g_pClientGame->GetRootEntity()->CallEvent("onClientTransferBoxVisibilityChange", arguments, false);
         }
+
+        MajorRpLoadReportDownloadFinished();
 
         // Load our newly ready resources
         g_pClientGame->GetResourceManager()->OnDownloadGroupFinished();

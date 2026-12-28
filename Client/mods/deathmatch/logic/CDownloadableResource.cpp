@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include <StdInc.h>
+#include "CMajorRpLoadReport.h"
 
 static bool    s_bChecksumBatchActive = false;
 static int64_t s_checksumBatchAccumMs = 0;
@@ -74,7 +75,10 @@ CChecksum CDownloadableResource::GenerateClientChecksum()
     }
 
     long long startMs = GetTickCount64_();
-    m_LastClientChecksum = MajorRpCacheChecksum(m_strName);  // MAJOR RP: checksum of the unscrambled contents
+    {
+        CMajorRpLoadTimer timer(m_uiDownloadSize);
+        m_LastClientChecksum = MajorRpCacheChecksum(m_strName);  // MAJOR RP: checksum of the unscrambled contents
+    }
     m_bClientChecksumVerified = true;
 
     if (s_bChecksumBatchActive)

@@ -131,20 +131,31 @@ bool MajorRpCacheIsScrambledFile(const SString& strPath)
 
 CChecksum MajorRpCacheChecksum(const SString& strPath)
 {
-    if (!MajorRpCacheIsScrambledFile(strPath))
-        return CChecksum::GenerateChecksumFromFileUnsafe(strPath);
-    SString strData;
-    if (!MajorRpCacheLoad(strPath, strData))
-        return CChecksum();
-    return CChecksum::GenerateChecksumFromBuffer(strData.data(), strData.size());
+    // Thousands of files are checked at every join and each opening costs time (virus scanner), so open the file only once
+    std::vector<char> data;
+    for (int iAttempt = 1; !FileLoad(strPath, data); iAttempt++)
+    {
+        // Another program may have it open for a moment. A wrong checksum here means downloading the file again.
+        if (iAttempt == 3 || !FileExists(strPath))
+            return CChecksum::GenerateChecksumFromFileUnsafe(strPath);  // missing or empty, it handles both
+        Sleep(50 * iAttempt);
+    }
+    size_t uiStart = 0;
+    if (HasMagic(data.data(), data.size()))
+    {
+        uiStart = MAGIC_LEN;
+        Xor(data.data() + MAGIC_LEN, data.size() - MAGIC_LEN);
+    }
+    return CChecksum::GenerateChecksumFromBuffer(data.data() + uiStart, data.size() - uiStart);
 }
 
 void MajorRpCacheScrambleFile(const SString& strPath)
 {
-    if (!MajorRpCacheIsScrambleType(strPath))
+    // Almost always it is scrambled already: look at the header only instead of reading the whole file at every join
+    if (!MajorRpCacheIsScrambleType(strPath) || MajorRpCacheIsScrambledFile(strPath))
         return;
     SString strData;
-    if (!FileLoad(strPath, strData) || HasMagic(strData.data(), strData.size()))
+    if (!FileLoad(strPath, strData))
         return;
     if (!strData.empty())
         Xor(&strData[0], strData.size());

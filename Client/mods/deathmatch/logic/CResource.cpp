@@ -13,6 +13,7 @@
 #define DECLARE_PROFILER_SECTION_CResource
 #include "profiler/SharedUtil.Profiler.h"
 #include "CServerIdManager.h"
+#include "CMajorRpLoadReport.h"
 
 #include <limits>
 
@@ -326,6 +327,7 @@ void CResource::Load()
     }
 
     CLogger::LogPrintf("> Starting resource '%s'\n", *m_strResourceName);
+    CMajorRpLoadTimer loadTimer(m_strResourceName);
 
     // Flag resource files as readable
     for (std::list<CResourceConfigItem*>::iterator iter = m_ConfigFiles.begin(); iter != m_ConfigFiles.end(); ++iter)
