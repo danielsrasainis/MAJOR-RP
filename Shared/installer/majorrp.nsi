@@ -502,6 +502,10 @@ Section "Portland RP (required)" SecCore
     Delete "$INSTDIR\MTA\locale\en_US\menu_about.png"            ; ABOUT button removed (Danex, 2026-11-28)
     Delete "$INSTDIR\MTA\locale\en_US\menu_about_hover.png"
     Delete "$INSTDIR\MTA\locale\en_US\menu_connecting_hover.png"
+    ; Living menu (2026-12-28): its pictures are in MTA\cgui\images\menu, the old button tiles are gone
+    Delete "$INSTDIR\MTA\locale\en_US\menu_*.png"
+    Delete "$INSTDIR\MTA\cgui\images\background.jpg"
+    Delete "$INSTDIR\MTA\cgui\images\UI\menu_vignette.png"
     Delete "$INSTDIR\MTA\cgui\images\majorrp\tb3_cancel.png"   ; download box v5: no cancel button / stat boxes
     Delete "$INSTDIR\MTA\cgui\images\majorrp\tb3_stat.png"
     RMDir /r "$INSTDIR\MTA\cgui\images\majorrp\map"   ; unused (maximap has its own map and blips)

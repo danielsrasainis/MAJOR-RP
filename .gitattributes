@@ -27,6 +27,8 @@
 *.ps1       text eol=lf
 *.ico       binary
 *.png       binary
+*.jpg       binary
+*.wav       binary
 *.bmp       binary
 *.dll       binary
 *.so        binary

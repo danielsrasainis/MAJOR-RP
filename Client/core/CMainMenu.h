@@ -20,8 +20,10 @@ class CMainMenu;
 #include "CSettings.h"
 #include "CCredits.h"
 #include <Graphics/CGraphics.h>
+#include <memory>
 class CNewsBrowser;
 class CLanguageSelector;
+class CMajorRpMenuScene;
 
 #define CORE_MTA_NEWS_ITEMS 3
 
@@ -114,6 +116,14 @@ private:
     sMenuItem*       m_pMajorRpMap = nullptr;
     CGUIStaticImage* m_pMajorRpMapView = nullptr;  // dark full-screen cover with the map picture on it
     float            m_fMajorRpTilePitch = 0;      // centre-to-centre distance between tiles (canvas px)
+
+    // Portland RP: living menu (MAJORRP_MENU_SCENE). Both stay empty if it can't be drawn.
+    void                               MajorRpCreateScene();
+    void                               MajorRpUpdateScene();
+    int                                MajorRpGetItemIndex(const sMenuItem* pItem) const;
+    std::unique_ptr<CGUITexture>       m_pMajorRpSceneTexture;
+    std::unique_ptr<CMajorRpMenuScene> m_pMajorRpScene;
+    bool                               m_bMajorRpExitSent = false;
 
     // MAJOR RP: PLAY -> "CONNECTING..." state
     void                          MajorRpUpdateConnectState();

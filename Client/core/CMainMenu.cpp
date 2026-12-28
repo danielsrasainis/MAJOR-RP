@@ -16,6 +16,9 @@
 #include "CNewsBrowser.h"
 #include "CLanguageSelector.h"
 #include "CDiscordRichPresence.h"
+#if MAJORRP_MENU_SCENE
+    #include "CMajorRpMenuScene.h"
+#endif
 
 #define NATIVE_RES_X 1280.0f
 #define NATIVE_RES_Y 1024.0f
@@ -77,7 +80,12 @@
 #define CORE_MTA_ANIMATION_TIME_OUT 100
 #define CORE_MTA_MOVE_ANIM_TIME     600
 
-#define CORE_MTA_STATIC_BG "cgui\\images\\background.jpg"  // Portland RP: the one menu picture
+#if MAJORRP_MENU_SCENE
+    // Portland RP: still picture of the living menu, only seen if the graphics card can't draw the scene
+    #define CORE_MTA_STATIC_BG "cgui\\images\\menu\\still.jpg"
+#else
+    #define CORE_MTA_STATIC_BG "cgui\\images\\background.jpg"  // Portland RP: the one menu picture
+#endif
 #define CORE_MTA_LOGO      "cgui\\images\\background_logo.png"
 #define CORE_MTA_FILLER    "cgui\\images\\mta_filler.png"
 #define CORE_MTA_VERSION   "cgui\\images\\version.png"
@@ -198,6 +206,9 @@ CMainMenu::CMainMenu(CGUI* pManager)
     m_pBackground->MoveToBack();
     m_pBackground->SetAlpha(0);
     m_pBackground->SetVisible(false);
+#if MAJORRP_MENU_SCENE
+    MajorRpCreateScene();
+#endif
 
     m_pFiller2 = reinterpret_cast<CGUIStaticImage*>(pManager->CreateStaticImage());
     m_pFiller2->LoadFromFile(CORE_MTA_FILLER);
@@ -277,6 +288,7 @@ CMainMenu::CMainMenu(CGUI* pManager)
     m_pMajorRpPlay = m_menuItems.back();
 #if MAJORRP_PLAY_CONNECTING_STATE
     {
+    #if !MAJORRP_MENU_SCENE  // the scene draws its own CONNECTING / ENTERING
         // "CONNECTING..." version of the PLAY pill laid over it, with a spinner in the icon spot
         const SString strLangDir = g_pCore->GetLocalization()->GetLanguageDirectory(g_pLocalization->GetLanguage("en_US"));
         m_pMajorRpConnecting = reinterpret_cast<CGUIStaticImage*>(pManager->CreateStaticImage(m_pMajorRpPlay->image));
@@ -326,9 +338,10 @@ CMainMenu::CMainMenu(CGUI* pManager)
             m_pManager->DestroyElementRecursive(m_pMajorRpConnecting);
             m_pMajorRpConnecting = nullptr;
         }
+    #endif
 
-        // Hint / error line above PLAY
-        m_pMajorRpStatus = reinterpret_cast<CGUILabel*>(pManager->CreateLabel(m_pCanvas, ""));
+        // Hint / error line above PLAY (scene: below PLAY, and on the picture because the canvas is hidden)
+        m_pMajorRpStatus = reinterpret_cast<CGUILabel*>(pManager->CreateLabel(MAJORRP_MENU_SCENE ? static_cast<CGUIElement*>(m_pBackground) : m_pCanvas, ""));
         m_pMajorRpStatus->SetFont("majorrp-menu");
         m_pMajorRpStatus->SetHorizontalAlign(CGUI_ALIGN_HORIZONTALCENTER);
         m_pMajorRpStatus->SetVerticalAlign(CGUI_ALIGN_VERTICALCENTER);
@@ -369,17 +382,25 @@ CMainMenu::CMainMenu(CGUI* pManager)
     m_menuBX = m_menuAX + ((390 / NATIVE_RES_X) * m_iMenuSizeX);  // Right side of the items. We add the longest picture (browse_servers)
     m_menuAY += BODGE_FACTOR_1;
 
+#if MAJORRP_MENU_SCENE
+    // The whole picture takes clicks; MajorRpTileAt finds out what is under the cursor
+    m_pMenuArea = reinterpret_cast<CGUIStaticImage*>(pManager->CreateStaticImage(m_pBackground));
+    m_pMenuArea->LoadFromFile(CORE_MTA_FILLER);
+    m_pMenuArea->SetPosition(CVector2D(0, 0), true);
+    m_pMenuArea->SetSize(CVector2D(1, 1), true);
+#else
     m_pMenuArea = reinterpret_cast<CGUIStaticImage*>(pManager->CreateStaticImage(m_pCanvas));
     m_pMenuArea->LoadFromFile(CORE_MTA_FILLER);
     m_pMenuArea->SetPosition(CVector2D(m_menuAX - m_iXOff, m_menuAY - m_iYOff) + BODGE_FACTOR_5, false);
     m_pMenuArea->SetSize(CVector2D(m_menuBX - m_menuAX, m_menuBY - m_menuAY) + BODGE_FACTOR_6, false);
+#endif
     m_pMenuArea->SetAlpha(0);
     m_pMenuArea->SetZOrderingEnabled(false);
     m_pMenuArea->SetClickHandler(GUI_CALLBACK_MOUSE(&CMainMenu::OnMenuClick, this));
     m_pMenuArea->SetMouseEnterHandler(GUI_CALLBACK(&CMainMenu::OnMenuEnter, this));
     m_pMenuArea->SetMouseLeaveHandler(GUI_CALLBACK(&CMainMenu::OnMenuExit, this));
 
-#if MAJORRP_MENU_VIGNETTE
+#if MAJORRP_MENU_VIGNETTE && !MAJORRP_MENU_SCENE  // the scene is darkened already
     {
         // Dark edges over the background (child, so it fades in and out with it)
         CGUIStaticImage* pVignette = reinterpret_cast<CGUIStaticImage*>(pManager->CreateStaticImage(m_pBackground));
@@ -642,6 +663,11 @@ CMainMenu::~CMainMenu()
 
     destroyElement(m_pCanvas);
     destroyElement(m_pBackground);
+#if MAJORRP_MENU_SCENE
+    // After the background, which shows this texture
+    m_pMajorRpScene.reset();
+    m_pMajorRpSceneTexture.reset();
+#endif
     destroyElement(m_pFiller);
     destroyElement(m_pFiller2);
 }
@@ -692,6 +718,18 @@ void CMainMenu::SetMenuUnhovered()  // Dehighlight all our items
 // MAJOR RP: GTA frontend sound for menu hover/click (ignored if game audio isn't ready)
 void CMainMenu::MajorRpPlaySound(unsigned int uiSound)
 {
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene)
+    {
+        // Same volume sliders as the rest of the client's own sounds
+        const float fVolume = CVARS_GET_VALUE<float>("mastervolume") * CVARS_GET_VALUE<float>("mtavolume");
+        if (uiSound == MAJORRP_SOUND_HOVER)
+            m_pMajorRpScene->PlayHoverSound(fVolume);
+        else
+            m_pMajorRpScene->PlayClickSound(MajorRpGetItemIndex(m_pHoveredItem), fVolume);
+        return;
+    }
+#endif
     if (CGame* pGame = CCore::GetSingleton().GetGame())
         if (CAudioEngine* pAudio = pGame->GetAudioEngine())
             pAudio->PlayFrontEndSound(uiSound);
@@ -731,6 +769,79 @@ void CMainMenu::MajorRpAnimate()
 }
 #endif
 
+#if MAJORRP_MENU_SCENE
+// Portland RP: the living menu. It is drawn into a texture that takes the place of the background picture.
+void CMainMenu::MajorRpCreateScene()
+{
+    auto pScene = std::make_unique<CMajorRpMenuScene>(CalcMTASAPath("MTA\\cgui\\images\\menu\\"), CalcMTASAPath("MTA\\sounds\\menu\\"));
+    if (!pScene->LoadTextures(CGraphics::GetSingleton().GetDevice()))
+    {
+        WriteDebugEvent("MainMenu scene: can't load the pictures, using the still picture");
+        return;
+    }
+
+    std::unique_ptr<CGUITexture> pTexture(m_pManager->CreateTexture());
+    try
+    {
+        // A render target; the GUI recreates it by itself after a device reset
+        pTexture->CreateTexture(CMajorRpMenuScene::WIDTH, CMajorRpMenuScene::HEIGHT);
+    }
+    catch (...)
+    {
+        WriteDebugEvent("MainMenu scene: can't create the render target, using the still picture");
+        return;
+    }
+    if (!m_pBackground->LoadFromTexture(pTexture.get()))
+    {
+        m_pBackground->LoadFromFile(CORE_MTA_STATIC_BG);
+        return;
+    }
+
+    // On screens that aren't 16:9 a part of the picture is cut off: tell the scene which part can be seen
+    const float fScale = m_vecBgBaseSize.fX / CMajorRpMenuScene::WIDTH;
+    pScene->SetVisibleArea(std::max(0.0f, -m_vecBgBasePos.fX / fScale), std::max(0.0f, -m_vecBgBasePos.fY / fScale),
+                           std::min(static_cast<float>(CMajorRpMenuScene::WIDTH), (m_ScreenSize.fX - m_vecBgBasePos.fX) / fScale),
+                           std::min(static_cast<float>(CMajorRpMenuScene::HEIGHT), (m_ScreenSize.fY - m_vecBgBasePos.fY) / fScale));
+
+    m_pMajorRpSceneTexture = std::move(pTexture);
+    m_pMajorRpScene = std::move(pScene);
+}
+
+int CMainMenu::MajorRpGetItemIndex(const sMenuItem* pItem) const
+{
+    for (size_t i = 0; i < m_menuItems.size(); i++)
+        if (m_menuItems[i] == pItem)
+            return static_cast<int>(i);
+    return -1;
+}
+
+void CMainMenu::MajorRpUpdateScene()
+{
+    // Nothing to draw while the menu is hidden, so it costs nothing in the game
+    if (!m_pMajorRpScene || m_ucFade == FADE_INVISIBLE)
+        return;
+
+    CConnectManager* pConnect = CCore::GetSingleton().GetConnectManager();
+    auto             connectState = CMajorRpMenuScene::EConnectState::NONE;
+    if (!m_bIsIngame)
+    {
+        if (pConnect && pConnect->IsConnecting())
+            connectState = CMajorRpMenuScene::EConnectState::CONNECTING;
+        else if (CModManager::GetSingleton().IsLoaded())
+            connectState = CMajorRpMenuScene::EConnectState::ENTERING;
+    }
+
+    m_pMajorRpScene->SetState(m_bIsIngame, connectState, MajorRpGetItemIndex(m_pHoveredItem));
+    m_pMajorRpScene->Render(CGraphics::GetSingleton().GetDevice(), m_pMajorRpSceneTexture->GetD3DTexture());
+
+    if (m_pMajorRpScene->IsQuitFinished() && !m_bMajorRpExitSent)
+    {
+        m_bMajorRpExitSent = true;
+        CCommands::GetSingleton().Execute("exit", "");
+    }
+}
+#endif
+
 void CMainMenu::Update()
 {
 #if MAJORRP_MENU_V2
@@ -738,6 +849,9 @@ void CMainMenu::Update()
 #endif
 #if MAJORRP_PLAY_CONNECTING_STATE
     MajorRpUpdateConnectState();
+#endif
+#if MAJORRP_MENU_SCENE
+    MajorRpUpdateScene();
 #endif
 #if MAJORRP_MENU_CORNER_INFO
     if (m_bIsVisible)
@@ -1130,7 +1244,7 @@ void CMainMenu::SetVisible(bool bVisible, bool bOverlay, bool bFrameDelay)
         SetMenuUnhovered();
         m_pFiller->SetVisible(true);
         m_pFiller2->SetVisible(true);
-        m_pCanvas->SetVisible(true);
+        m_pCanvas->SetVisible(!MAJORRP_MENU_SCENE);  // scene: nothing on it is used, and it would block the mouse
         m_pBackground->SetVisible(true);
     }
 
@@ -1384,6 +1498,18 @@ void CMainMenu::MajorRpShowConnectError(const SString& strMessage)
 // Keep the status line centred just above the PLAY pill (follows its hover growth)
 void CMainMenu::MajorRpPlaceStatusLabel()
 {
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene)
+    {
+        float fX, fY;
+        m_pMajorRpScene->GetStatusPosition(fX, fY);
+        const CVector2D vecSize(600.0f, 30.0f);
+        const float     fScale = m_vecBgBaseSize.fX / CMajorRpMenuScene::WIDTH;
+        m_pMajorRpStatus->SetSize(vecSize, false);
+        m_pMajorRpStatus->SetPosition(CVector2D(fX * fScale - vecSize.fX / 2, fY * fScale - vecSize.fY / 2), false);
+        return;
+    }
+#endif
     const CVector2D vecPos = m_pMajorRpPlay->image->GetPosition(false);
     const CVector2D vecSize = m_pMajorRpPlay->image->GetSize(false);
     const float     fHeight = 30.0f;
@@ -1480,7 +1606,11 @@ void CMainMenu::MajorRpUpdateConnectState()
         m_pMajorRpStatus->SetText(strText);
     MajorRpPlaceStatusLabel();
     m_pMajorRpStatus->SetAlpha(fAlpha);
+#if MAJORRP_MENU_SCENE
+    m_pMajorRpStatus->SetVisible(!GetIsIngame());  // the PLAY image itself is never shown
+#else
     m_pMajorRpStatus->SetVisible(m_pMajorRpPlay->image->IsVisible());
+#endif
 }
 #endif
 
@@ -1548,6 +1678,9 @@ void CMainMenu::MajorRpLayoutItems(bool bIsIngame)
             m_menuItems[i]->drawPositionY = static_cast<int>(fRowY);
             SetItemHoverProgress(m_menuItems[i], 0, false);
         }
+    #if MAJORRP_MENU_SCENE
+        return;  // the mouse area always covers the whole picture
+    #endif
         // Invisible mouse area over the whole row (MajorRpTileAt does the per-tile test)
         sMenuItem*  pFirst = m_menuItems.front();
         const float fTileY = (pFirst->nativeSizeY / NATIVE_RES_Y) * m_iMenuSizeY * CORE_MTA_HOVER_SCALE;
@@ -1585,6 +1718,14 @@ sMenuItem* CMainMenu::MajorRpTileAt(int iCursorX, int iCursorY)
 {
     if (!m_bMouseOverMenu)
         return nullptr;
+    #if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene)
+    {
+        const float fScale = m_vecBgBaseSize.fX / CMajorRpMenuScene::WIDTH;
+        const int   iItem = m_pMajorRpScene->HitTest((iCursorX - m_vecBgBasePos.fX) / fScale, (iCursorY - m_vecBgBasePos.fY) / fScale);
+        return iItem >= 0 && iItem < static_cast<int>(m_menuItems.size()) ? m_menuItems[iItem] : nullptr;
+    }
+    #endif
     for (sMenuItem* pItem : m_menuItems)
     {
         if (!pItem || !pItem->image || !pItem->image->IsVisible())
@@ -1881,6 +2022,13 @@ bool CMainMenu::OnQuitButtonClick(CGUIElement* pElement)
     if (m_ucFade != FADE_VISIBLE)
         return false;
 
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene)
+    {
+        m_pMajorRpScene->BeginQuit();  // the lights go out first, MajorRpUpdateScene exits after that
+        return true;
+    }
+#endif
     // Send "exit" command to the command handler
     CCommands::GetSingleton().Execute("exit", "");
 
@@ -1913,12 +2061,17 @@ sMenuItem* CMainMenu::CreateItem(unsigned char menuType, const char* szFilename,
 {
     CGUIStaticImage* pImage = reinterpret_cast<CGUIStaticImage*>(m_pManager->CreateStaticImage());
 
+#if MAJORRP_MENU_SCENE
+    // The scene draws the words. The items stay as invisible placeholders, so hover, click and layout code keep working.
+    (void)szFilename;
+#else
     if (!pImage->LoadFromFile(PathJoin(g_pCore->GetLocalization()->GetLanguageDirectory(), szFilename)))
     {
         // Load en_US if no localization is available
         auto pLanguage = g_pLocalization->GetLanguage("en_US");
         pImage->LoadFromFile(PathJoin(g_pCore->GetLocalization()->GetLanguageDirectory(pLanguage), szFilename));
     }
+#endif
 
     // Make our positions absolute
     int iPosX = vecRelPosition.fX * m_iMenuSizeX;
@@ -1926,7 +2079,11 @@ sMenuItem* CMainMenu::CreateItem(unsigned char menuType, const char* szFilename,
 
     // Make our sizes relative to the size of menu, but in absolute coordinates
     CVector2D vecNativeSize;
+#if MAJORRP_MENU_SCENE
+    vecNativeSize = CVector2D(440, 400);
+#else
     pImage->GetNativeSize(vecNativeSize);
+#endif
 #if MAJORRP_MENU_V2
     vecNativeSize = vecNativeSize * MAJORRP_MENU_IMAGE_SCALE;
 #endif
@@ -1957,7 +2114,7 @@ sMenuItem* CMainMenu::CreateItem(unsigned char menuType, const char* szFilename,
     s->nativeSizeX = vecNativeSize.fX;
     s->nativeSizeY = vecNativeSize.fY;
     s->image = pImage;
-#if MAJORRP_MENU_V2
+#if MAJORRP_MENU_V2 && !MAJORRP_MENU_SCENE
     // Highlighted version as a child that always covers the button; faded in on hover
     SString strHover = SStringX(szFilename).Replace(".png", "_hover.png");
     CGUIStaticImage* pHover = reinterpret_cast<CGUIStaticImage*>(m_pManager->CreateStaticImage(pImage));

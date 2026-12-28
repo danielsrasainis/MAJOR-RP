@@ -95,6 +95,10 @@
 //     menu: PLAY, SETTINGS, QUIT. ESC menu in game: CONTINUE, DISCONNECT, SETTINGS, QUIT.
 #define MAJORRP_MENU_TILES 1
 
+// 1 = living menu (Danex 2026-12-28): the picture itself is the menu and the helicopter's searchlight points at
+//     PLAY / SETTINGS / QUIT. Needs MAJORRP_MENU_TILES 1. Pictures: MTA\cgui\images\menu, sounds: MTA\sounds\menu.
+#define MAJORRP_MENU_SCENE 1
+
 // 1 = no separate logo in the menu: the menu picture already has the PORTLAND RP logo painted in
 #define MAJORRP_MENU_HIDE_LOGO 1
 
