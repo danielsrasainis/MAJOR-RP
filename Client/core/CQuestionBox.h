@@ -15,6 +15,7 @@ class CQuestionBox;
 #pragma once
 
 #include "CMainMenu.h"
+#include "CMajorRpDialog.h"
 
 typedef void (*pfnQuestionCallback)(void*, unsigned int);
 typedef void (*pfnQuestionEditCallback)(void*, unsigned int, std::string);
@@ -56,4 +57,8 @@ private:
     void*                    m_CallbackParameter;
     SString                  m_strMsg;
     bool                     m_bAutoCloseOnConnect;
+
+    // Portland RP: this is what the player sees. The stock window stays hidden and holds the texts.
+    void           MajorRpShow();
+    CMajorRpDialog m_majorRpDialog;
 };

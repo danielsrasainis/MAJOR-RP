@@ -11,6 +11,7 @@
 
 #include "StdInc.h"
 #include "majorrp_config.h"
+#include "CMajorRpDialog.h"
 #include "CNewsBrowser.h"
 #include <game/CGame.h>
 #include <windowsx.h>
@@ -312,7 +313,7 @@ void CLocalGUI::TryShowRestartPrompt()
     if (pQuestionBox->IsVisible())
         return;
 
-    SString strMessage = _("Some settings will be changed when you next start MTA");
+    SString strMessage = _("Some settings will change the next time you start the game");
     strMessage += _("\n\nDo you want to restart now?");
     pQuestionBox->Reset();
     pQuestionBox->SetTitle(_("RESTART REQUIRED"));
@@ -756,7 +757,13 @@ bool CLocalGUI::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     if (InputGoesToGUI())
     {
 #if MAJORRP_MENU_SCENE
-        // Portland RP: the settings window is a part of the menu picture, the GUI library knows nothing about it
+        // Portland RP: a question or an error waits for an answer first. The console can still be used.
+        const bool bMouseMessage = uMsg >= WM_MOUSEFIRST && uMsg <= WM_MOUSELAST;
+        if ((bMouseMessage || !IsConsoleVisible()) &&
+            CMajorRpDialog::ProcessMessage(uMsg, wParam, static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam))))
+            return true;
+
+        // The settings window is a part of the menu picture, the GUI library knows nothing about it
         CSettings* pSettings = m_pMainMenu ? m_pMainMenu->GetSettingsWindow() : nullptr;
         if (pSettings && pSettings->MajorRpTakesInput())
         {

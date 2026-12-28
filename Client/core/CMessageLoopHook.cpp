@@ -343,7 +343,15 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
                 bWasCaptureKey = (pSettings->IsCapturingKey() && pSettings->ProcessMessage(uMsg, wParam, lParam));
                 if (!bWasCaptureKey)
                 {
-                    // Portland RP: Escape closes the settings window, like CANCEL. The menu stays.
+                    // Portland RP: Escape answers a question with NO
+                    if (uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && CLocalGUI::GetSingleton().InputGoesToGUI() &&
+                        !CLocalGUI::GetSingleton().IsConsoleVisible() && CMajorRpDialog::ProcessMessage(uMsg, wParam, 0, 0))
+                    {
+                        ms_bIgnoreNextEscapeCharacter = true;
+                        return true;
+                    }
+
+                    // Escape closes the settings window, like CANCEL. The menu stays.
                     if (uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && pSettings->MajorRpTakesInput())
                     {
                         ms_bIgnoreNextEscapeCharacter = true;

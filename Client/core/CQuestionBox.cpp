@@ -11,6 +11,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 
 extern CCore* g_pCore;
 
@@ -46,8 +47,26 @@ CQuestionBox::~CQuestionBox()
     delete m_pWindow;
 }
 
+void CQuestionBox::MajorRpShow()
+{
+    SMajorRpDialogContent content;
+    content.strTitle = m_pWindow->GetText();
+    content.strMessage = m_pMessage->GetText();
+    for (unsigned int i = 0; i < m_uiActiveButtons; i++)
+        content.buttons.push_back(m_ButtonList[i]->GetText());  // the first one is always the "No"
+    if (m_uiActiveEditboxes > 0)
+    {
+        content.bEdit = true;
+        content.strEdit = m_EditList[0]->GetText();
+        content.uiMaxEditLength = MAX_PLAYER_NICK_LENGTH;  // the nick is the only thing ever asked for
+        m_majorRpDialog.SetEditHandler([this](const std::string& strText) { m_EditList[0]->SetText(strText.c_str()); });
+    }
+    m_majorRpDialog.Show(content, [this](int iButton) { OnButtonClick(m_ButtonList[iButton]); });
+}
+
 void CQuestionBox::Hide()
 {
+    m_majorRpDialog.Hide();
     m_pWindow->SetVisible(false);
 }
 
@@ -96,10 +115,14 @@ void CQuestionBox::Show()
         }
     }
 
+#if MAJORRP_MENU_SCENE
+    MajorRpShow();
+#else
     m_pWindow->SetVisible(true);
     m_pWindow->Activate();
     m_pWindow->SetAlwaysOnTop(true);
     m_pWindow->BringToFront();
+#endif
     g_pCore->RemoveMessageBox();
 
     AddReportLog(9100, SString("QuestionBox::Show [%s] %s", m_pWindow->GetText().c_str(), *m_strMsg.Left(200).Replace("\n", "|")));
@@ -116,6 +139,7 @@ void CQuestionBox::Reset()
     SetCallback(NULL);
     SetCallbackEdit(NULL);
     m_uiActiveButtons = 0;
+    m_uiActiveEditboxes = 0;
     for (unsigned int i = 0; i < m_ButtonList.size(); i++)
         m_ButtonList[i]->SetVisible(false);
 
@@ -132,6 +156,8 @@ void CQuestionBox::SetMessage(const SString& strMsg)
 {
     m_strMsg = strMsg;
     m_pMessage->SetText(strMsg);
+    if (m_majorRpDialog.IsVisible())
+        MajorRpShow();
 }
 
 void CQuestionBox::AppendMessage(const SString& strMsg)
@@ -198,14 +224,14 @@ void CQuestionBox::SetOnLineHelpOption(const SString& strTroubleLink)
 
 unsigned int CQuestionBox::PollButtons()
 {
-    if (!m_pWindow->IsVisible())
+    if (!IsVisible())
         return -1;
     return m_uiLastButton;
 }
 
 bool CQuestionBox::IsVisible()
 {
-    return m_pWindow->IsVisible();
+    return m_pWindow->IsVisible() || m_majorRpDialog.IsVisible();
 }
 
 bool CQuestionBox::OnButtonClick(CGUIElement* pElement)

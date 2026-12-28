@@ -1806,7 +1806,7 @@ void CMainMenu::MajorRpLayoutItems(bool bIsIngame)
 // counts, not its shadow room, so the gap between two tiles hovers nothing.
 sMenuItem* CMainMenu::MajorRpTileAt(int iCursorX, int iCursorY)
 {
-    if (!m_bMouseOverMenu)
+    if (!m_bMouseOverMenu || CMajorRpDialog::IsAnyWaiting())
         return nullptr;
     #if MAJORRP_MENU_SCENE
     if (m_pMajorRpScene)

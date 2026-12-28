@@ -228,6 +228,7 @@ CCore::~CCore()
     // Delete the mod manager
     delete m_pModManager;
     SAFE_DELETE(m_pMessageBox);
+    m_pMajorRpMessage.reset();
 
     SAFE_DELETE(m_pModelCacheManager);
 
@@ -769,6 +770,24 @@ void CCore::ShowMessageBox(const char* szTitle, const char* szText, unsigned int
 #endif
     RemoveMessageBox();
 
+#if MAJORRP_MENU_SCENE
+    SMajorRpDialogContent content;
+    content.strTitle = szTitle;
+    content.strMessage = szText;
+    if (uiFlags & MB_BUTTON_OK)
+        content.buttons.push_back(_("OK"));
+    else if (uiFlags & MB_BUTTON_CANCEL)
+        content.buttons.push_back(_("Cancel"));
+    else if (uiFlags & MB_BUTTON_YES)
+        content.buttons.push_back(_("Yes"));
+
+    std::function<void(int)> onButton;  // empty = just close
+    if (ResponseHandler)
+        onButton = [handler = *ResponseHandler](int) { handler(nullptr); };
+    if (!m_pMajorRpMessage)
+        m_pMajorRpMessage = std::make_unique<CMajorRpDialog>();
+    m_pMajorRpMessage->Show(content, std::move(onButton));
+#else
     // Create the message box
     m_pMessageBox = m_pGUI->CreateMessageBox(szTitle, szText, uiFlags);
     if (ResponseHandler)
@@ -776,6 +795,7 @@ void CCore::ShowMessageBox(const char* szTitle, const char* szText, unsigned int
 
     // Make sure it doesn't auto-destroy, or we'll crash if the msgbox had buttons and the user clicks OK
     m_pMessageBox->SetAutoDestroy(false);
+#endif
 }
 
 void CCore::RemoveMessageBox(bool bNextFrame)
@@ -786,6 +806,8 @@ void CCore::RemoveMessageBox(bool bNextFrame)
     }
     else
     {
+        if (m_pMajorRpMessage)
+            m_pMajorRpMessage->Hide();
         if (m_pMessageBox)
         {
             delete m_pMessageBox;
@@ -1348,6 +1370,7 @@ void CCore::DoPostFramePulse()
     // MAJOR RP: console command queued by a script (e.g. chat-system "/reconnect"), now outside any Lua call
     m_pCommands->ProcessNextFrameCommand();
 
+    CMajorRpDialog::Pulse();
     if (m_bDestroyMessageBox)
     {
         RemoveMessageBox();

@@ -22,6 +22,7 @@ class CDiscordInterface;
 #include "CModuleLoader.h"
 #include "CSingleton.h"
 #include "CGUI.h"
+#include "CMajorRpDialog.h"
 #include "CConnectManager.h"
 #include <DXHook/CDirect3DHookManager.h>
 #include <DXHook/CDirectInputHookManager.h>
@@ -160,7 +161,7 @@ public:
     // Net
     void SetConnected(bool bConnected);
     bool IsConnected();
-    bool MajorRpIsMessageBoxOpen() const { return m_pMessageBox && m_pMessageBox->IsVisible(); }
+    bool MajorRpIsMessageBoxOpen() const { return m_pMajorRpMessage && m_pMajorRpMessage->IsVisible(); }
     bool Reconnect(const char* szHost, unsigned short usPort, const char* szPassword, bool bSave = true);
 
     // Mod
@@ -366,7 +367,8 @@ private:
     bool              m_bCursorToggleControls;
     pfnProcessMessage m_pfnMessageProcessor;
 
-    CGUIMessageBox* m_pMessageBox;
+    CGUIMessageBox*                 m_pMessageBox;
+    std::unique_ptr<CMajorRpDialog> m_pMajorRpMessage;  // Portland RP: used in place of m_pMessageBox
 
     // screen res
     DEVMODE m_Current;

@@ -12,12 +12,10 @@
 #include <chrono>
 #include <string>
 #include <vector>
+#include "CMajorRpCanvas.h"
 
 struct IDirect3DDevice9;
 struct IDirect3DTexture9;
-struct HDC__;
-struct HBITMAP__;
-struct HFONT__;
 
 struct SMajorRpSettingsRow
 {
@@ -132,11 +130,7 @@ private:
         int   iIndex = 0;  // tab or row
         bool  operator==(const SHit&) const = default;
     };
-    struct SRect
-    {
-        float x, y, w, h;
-        bool  Contains(float fX, float fY) const { return fX >= x && fX < x + w && fY >= y && fY < y + h; }
-    };
+    using SRect = SMajorRpRect;
     struct SRowRects
     {
         SRect control;   // toggle, slider track, text field or first key
@@ -156,14 +150,10 @@ private:
     void      DragSlider(float fX);
     void      ScrollTo(float fScroll);
 
-    bool CreateSurface();
-    void ReleaseSurface();
     void LoadTitle(IDirect3DDevice9* pDevice, const char* szFile, IDirect3DTexture9*& pTexture);
     void Paint();
     void PaintRow(size_t uiRow);
     void PaintKeyQuestion();
-    void Shape(const SRect& rect, float fRadius, float fSkew, unsigned long rgb, float fAlpha = 1);
-    int  Text(const std::string& str, HFONT__* hFont, unsigned long rgb, const SRect& rect, int iAlign, float fSkew = 0);
 
     IMajorRpSettingsModel&           m_model;
     std::string                      m_strFontDir;
@@ -198,14 +188,5 @@ private:
     IDirect3DTexture9* m_pTexture = nullptr;
     IDirect3DTexture9* m_pTitle = nullptr;
     IDirect3DTexture9* m_pKeyTitle = nullptr;
-    HDC__*             m_hDC = nullptr;
-    HBITMAP__*         m_hBitmap = nullptr;
-    void*              m_hOldBitmap = nullptr;
-    unsigned long*     m_pPixels = nullptr;
-    SRect              m_clip{};
-    HFONT__*           m_hTabFont = nullptr;
-    HFONT__*           m_hButtonFont = nullptr;
-    HFONT__*           m_hFont = nullptr;
-    HFONT__*           m_hStrongFont = nullptr;
-    HFONT__*           m_hHeaderFont = nullptr;
+    CMajorRpCanvas     m_canvas;
 };
