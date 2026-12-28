@@ -494,14 +494,13 @@ void CConsole::MajorRpCreateElements()
     m_pWindow->SetPosition(CVector2D(std::floor(60 * fScale), std::max(0.0f, std::floor(60 * fScale) - iBoxY / 2)), false);
 
     // Readable on every screen; the stock font has one size for all of them
-    const char* szFont = "default-normal";
     try
     {
-        if (m_pManager->CreateFnt("majorrp-console", "cgui/fonts/PRP-Roboto-Regular.ttf", std::max(8, static_cast<int>(13 * fScale))))
-            szFont = "majorrp-console";
+        m_pManager->CreateFnt("majorrp-console", "cgui/fonts/PRP-Roboto-Regular.ttf", std::max(8, static_cast<int>(13 * fScale)));
     }
     catch (...)
     {
+        // It is there already, or the file is missing (then the console keeps the stock font)
     }
 
     // The text and the input have no frame of their own (property of the skin)
@@ -509,7 +508,7 @@ void CConsole::MajorRpCreateElements()
     {
         pElement->SetPosition(CVector2D(std::floor(x * fScale), std::floor(y * fScale) + iBoxY), false);
         pElement->SetSize(CVector2D(std::floor(w * fScale), std::floor(h * fScale)), false);
-        pElement->SetFont(szFont);
+        pElement->SetFont("majorrp-console");
         pElement->SetProperty("FrameColour", "00FFFFFF");
     };
     m_pHistory = reinterpret_cast<CGUIMemo*>(m_pManager->CreateMemo(m_pWindow));

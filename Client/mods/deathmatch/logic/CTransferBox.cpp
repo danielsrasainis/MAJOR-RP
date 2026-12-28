@@ -54,7 +54,7 @@ void CTransferBox::CreateMajorRPWindow()
     const float     fTitleHeight = 162 * fScale;
     const float     fBarY = 214 * fScale;
     const float     fTextY = 252 * fScale;
-    const float     fTextHeight = std::max(20.0f, 30 * fScale);
+    const float     fTextHeight = std::max(22.0f, 38 * fScale);
     const float     H = fTextY + fTextHeight + 2;
 
     auto image = [&](std::unique_ptr<CGUIStaticImage>& img, CGUIElement* parent, const char* file, float x, float y, float w, float h)
@@ -72,7 +72,8 @@ void CTransferBox::CreateMajorRPWindow()
         for (int i = 0; i < 2; i++)
         {
             labels[i].reset(m_GUI->CreateLabel(m_card.get(), text));
-            labels[i]->SetFont("majorrp-stat");
+            if (!labels[i]->SetFont("majorrp-download"))
+                labels[i]->SetFont("majorrp-stat");
             labels[i]->SetPosition(CVector2D(static_cast<float>(2 - i), std::floor(fTextY) + 2 - i));
             labels[i]->SetSize(CVector2D(std::floor(W) - 2, std::floor(fTextHeight)));
             if (i)
@@ -83,6 +84,15 @@ void CTransferBox::CreateMajorRPWindow()
             labels[i]->SetHorizontalAlign(align);
         }
     };
+
+    try
+    {
+        m_GUI->CreateFnt("majorrp-download", "cgui/fonts/PRP-Roboto-Medium.ttf", std::max(10, static_cast<int>(19 * fScale)));
+    }
+    catch (...)
+    {
+        // It is there already from the last connection, or the file is missing (then the labels take the other font)
+    }
 
     // Invisible container (fully transparent image)
     m_card.reset(m_GUI->CreateStaticImage());
