@@ -17,6 +17,7 @@
 
 #include "StdInc.h"
 #include "CMajorRpCache.h"
+#include "CMajorRpFileMemo.h"
 #include <bcrypt.h>
 #pragma comment(lib, "bcrypt.lib")
 
@@ -57,6 +58,36 @@ namespace
         MajorRpCacheCore::Xor(g_table, pData, uiSize);
     }
 
+    // Next to the cache itself. Scrambled with the same key.
+    SString GetMemoPath()
+    {
+        return CalcMTASAPath(PathJoin("mods", "deathmatch", "majorrp-files.dat"));
+    }
+
+    CMajorRpFileMemo& GetMemo()
+    {
+        static CMajorRpFileMemo* pMemo = []
+        {
+            auto*   pNew = new CMajorRpFileMemo();
+            SString strData;
+            if (MajorRpCacheLoad(GetMemoPath(), strData))
+                pNew->Deserialize(strData);
+            return pNew;
+        }();
+        return *pMemo;
+    }
+
+    void Remember(const std::wstring& strPath, const CMajorRpFileMemo::SStamp& stamp, const CChecksum& checksum, bool bScrambled)
+    {
+        CMajorRpFileMemo::SEntry entry;
+        entry.stamp = stamp;
+        entry.uiCRC = checksum.ulCRC;
+        static_assert(sizeof(entry.md5) == sizeof(checksum.md5.data));
+        memcpy(entry.md5, checksum.md5.data, sizeof(entry.md5));
+        entry.bScrambled = bScrambled;
+        GetMemo().Set(strPath, entry);
+    }
+
     // Read-only file in memory, so fileOpen/fileRead in scripts see the real contents of scrambled files
     class CMemoryFile final : public CBinaryFileInterface
     {
@@ -95,7 +126,8 @@ bool MajorRpCacheIsScrambleType(const SString& strPath)
     if (strExt == "lua" || strExt == "luac" || strExt == "txd" || strExt == "dff" || strExt == "col" || strExt == "ifp")
         return true;
     // images (dxCreateTexture/dxDrawImage 2D, GUI images, browser pages) and sounds (playSound/playSound3D)
-    return strExt == "png" || strExt == "jpg" || strExt == "jpeg" || strExt == "bmp" || strExt == "mp3" || strExt == "ogg" || strExt == "wav";
+    return strExt == "png" || strExt == "jpg" || strExt == "jpeg" || strExt == "bmp" || strExt == "dds" || strExt == "mp3" || strExt == "ogg" ||
+           strExt == "wav";
 }
 
 bool MajorRpCacheLoad(const SString& strPath, SString& outData)
@@ -131,7 +163,19 @@ bool MajorRpCacheIsScrambledFile(const SString& strPath)
 
 CChecksum MajorRpCacheChecksum(const SString& strPath)
 {
-    // Thousands of files are checked at every join and each opening costs time (virus scanner), so open the file only once
+    // Thousands of files are checked at every join and each opening costs time (virus scanner): unchanged files aren't opened
+    const std::wstring       strWidePath = FromUTF8(strPath);
+    CMajorRpFileMemo::SEntry known;
+    if (GetMemo().Find(strWidePath, known))
+    {
+        CChecksum checksum;
+        checksum.ulCRC = known.uiCRC;
+        memcpy(checksum.md5.data, known.md5, sizeof(known.md5));
+        return checksum;
+    }
+    CMajorRpFileMemo::SStamp before, after;
+    const bool               bHasStamp = CMajorRpFileMemo::GetStamp(strWidePath, before) && CMajorRpFileMemo::IsSettled(before);
+
     std::vector<char> data;
     for (int iAttempt = 1; !FileLoad(strPath, data); iAttempt++)
     {
@@ -146,23 +190,45 @@ CChecksum MajorRpCacheChecksum(const SString& strPath)
         uiStart = MAGIC_LEN;
         Xor(data.data() + MAGIC_LEN, data.size() - MAGIC_LEN);
     }
-    return CChecksum::GenerateChecksumFromBuffer(data.data() + uiStart, data.size() - uiStart);
+    const CChecksum checksum = CChecksum::GenerateChecksumFromBuffer(data.data() + uiStart, data.size() - uiStart);
+    if (bHasStamp && CMajorRpFileMemo::GetStamp(strWidePath, after) && after == before)
+        Remember(strWidePath, after, checksum, uiStart != 0);
+    return checksum;
+}
+
+void MajorRpCacheSaveMemo()
+{
+    std::string strData = GetMemo().Serialize();
+    if (strData.empty())
+        return;
+    Xor(strData.data(), strData.size());
+    FileSave(GetMemoPath(), SStringX(MAGIC, MAGIC_LEN) + strData);
 }
 
 void MajorRpCacheScrambleFile(const SString& strPath)
 {
-    // Almost always it is scrambled already: look at the header only instead of reading the whole file at every join
-    if (!MajorRpCacheIsScrambleType(strPath) || MajorRpCacheIsScrambledFile(strPath))
+    // Almost always it is scrambled already. If that isn't known, look at the header only
+    if (!MajorRpCacheIsScrambleType(strPath))
+        return;
+    const std::wstring       strWidePath = FromUTF8(strPath);
+    CMajorRpFileMemo::SEntry known;
+    if ((GetMemo().Find(strWidePath, known) && known.bScrambled) || MajorRpCacheIsScrambledFile(strPath))
         return;
     SString strData;
     if (!FileLoad(strPath, strData))
         return;
+    const CChecksum checksum = CChecksum::GenerateChecksumFromBuffer(strData.data(), strData.size());
     if (!strData.empty())
         Xor(&strData[0], strData.size());
     // Write next to it, then swap, so a crash never leaves a half-written file
     const SString strTemp = strPath + ".mrptmp";
     if (FileSave(strTemp, SStringX(MAGIC, MAGIC_LEN) + strData) && FileDelete(strPath) && FileRename(strTemp, strPath))
+    {
+        CMajorRpFileMemo::SStamp stamp;
+        if (CMajorRpFileMemo::GetStamp(strWidePath, stamp))
+            Remember(strWidePath, stamp, checksum, true);
         return;
+    }
     FileDelete(strTemp);
 }
 

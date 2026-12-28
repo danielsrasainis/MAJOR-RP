@@ -24,6 +24,9 @@ bool MajorRpCacheIsScrambledFile(const SString& strPath);
 // Checksum of the real (unscrambled) contents
 CChecksum MajorRpCacheChecksum(const SString& strPath);
 
+// Save the known checksums, so the next join doesn't open unchanged files (see CMajorRpFileMemo.h)
+void MajorRpCacheSaveMemo();
+
 // Scramble a downloaded file in place if it is a scramble type and still plain
 void MajorRpCacheScrambleFile(const SString& strPath);
 

@@ -98,6 +98,7 @@ void MajorRpLoadReportPulse()
     if (!ms_report.bActive || ms_report.bDownloading || ms_report.resources.empty() || GetSeconds(ms_report.lastResource, Clock::now()) < QUIET_SECONDS)
         return;
     ms_report.bActive = false;
+    MajorRpCacheSaveMemo();
 
     CConsoleInterface* pConsole = g_pCore->GetConsole();
     pConsole->Print(
