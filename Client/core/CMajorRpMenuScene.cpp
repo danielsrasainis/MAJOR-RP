@@ -53,6 +53,44 @@ namespace
         {"entering", 724, 794, 512, 200, 975}, {"settings", 1198, 813, 436, 174, 1412}, {"quit", 1635, 815, 244, 172, 1752},
     };
 
+    // Disconnect screens, same order as SMajorRpEndScreen::EType
+    struct SEndScreenStyle
+    {
+        const char* szTitle;
+        float       x, y, w, h;                   // title picture
+        float       fBeamX, fBeamY, fBeamRadius;  // where the searchlight points
+        float       fNight;                       // how dark the city is, 1 = like the normal menu
+        int         iButtons[2];                  // index into BUTTONS
+    };
+
+    struct SButton
+    {
+        const char*                szFile;
+        float                      w;
+        CMajorRpMenuScene::EButton action;
+    };
+
+    const SButton BUTTONS[] = {
+        {"reconnect", 209, CMajorRpMenuScene::EButton::RECONNECT}, {"try_now", 179, CMajorRpMenuScene::EButton::RECONNECT},
+        {"appeal", 314, CMajorRpMenuScene::EButton::DISCORD},      {"get_update", 295, CMajorRpMenuScene::EButton::DISCORD},
+        {"main_menu", 215, CMajorRpMenuScene::EButton::MAIN_MENU}, {"quit", 125, CMajorRpMenuScene::EButton::QUIT},
+    };
+    constexpr float BUTTON_HEIGHT = 72;
+
+    const SEndScreenStyle END_SCREENS[] = {
+        {"banned", 994, 382, 647, 243, 1310, 520, 420, 1.93f, {2, 5}},  {"kicked", 1027, 384, 581, 241, 1310, 520, 420, 1, {0, 4}},
+        {"offline", 865, 432, 901, 188, 1310, 560, 480, 2.44f, {1, 4}}, {"lost", 849, 441, 937, 179, 1310, 560, 480, 1.2f, {0, 4}},
+        {"update", 873, 434, 884, 186, 1310, 560, 480, 1, {3, 5}},      {"disconnected", 857, 418, 917, 204, 1310, 560, 480, 1, {0, 4}},
+    };
+
+    constexpr int   PANEL_WIDTH = 950;
+    constexpr int   PANEL_MAX_HEIGHT = 262;
+    constexpr float PANEL_X = 830;
+    constexpr float PANEL_Y = 640;
+    constexpr float BUTTONS_Y = 910;
+    constexpr float END_RIGHT = 1800;
+    constexpr float END_BOTTOM = 995;
+
     // The words with their shadows span this area; it has to stay inside the visible part of the picture
     constexpr float WORDS_LEFT = 745;
     constexpr float WORDS_RIGHT = 1862;
@@ -123,17 +161,29 @@ CMajorRpMenuScene::~CMajorRpMenuScene()
     for (IDirect3DTexture9* pTexture : m_textures)
         if (pTexture)
             pTexture->Release();
+    if (m_pPanel)
+        m_pPanel->Release();
 }
 
 bool CMajorRpMenuScene::LoadTextures(IDirect3DDevice9* pDevice)
 {
-    static_assert(TEX_COUNT == TEX_WORDS + 2 * std::size(WORDS));
+    static_assert(TEX_TITLES == TEX_WORDS + 2 * std::size(WORDS));
+    static_assert(TEX_BUTTONS == TEX_TITLES + std::size(END_SCREENS) && std::size(END_SCREENS) == SMajorRpEndScreen::NONE);
+    static_assert(TEX_COUNT == TEX_BUTTONS + 2 * std::size(BUTTONS));
 
     std::array<std::string, TEX_COUNT> files{"scene.jpg", "night.png", "windows.png", "helicopter.png", "glow.png", "disc.png", "beam.png"};
     for (size_t i = 0; i < std::size(WORDS); i++)
     {
         files[TEX_WORDS + i * 2] = std::string("word_") + WORDS[i].szFile + ".png";
         files[TEX_WORDS + i * 2 + 1] = std::string("word_") + WORDS[i].szFile + "_lit.png";
+    }
+
+    for (size_t i = 0; i < std::size(END_SCREENS); i++)
+        files[TEX_TITLES + i] = std::string("title_") + END_SCREENS[i].szTitle + ".png";
+    for (size_t i = 0; i < std::size(BUTTONS); i++)
+    {
+        files[TEX_BUTTONS + i * 2] = std::string("button_") + BUTTONS[i].szFile + ".png";
+        files[TEX_BUTTONS + i * 2 + 1] = std::string("button_") + BUTTONS[i].szFile + "_hover.png";
     }
 
     for (int i = 0; i < TEX_COUNT; i++)
@@ -159,12 +209,17 @@ void CMajorRpMenuScene::SetVisibleArea(float fLeft, float fTop, float fRight, fl
     m_fShiftX = std::min(0.0f, fRight - WORDS_RIGHT);
     m_fShiftX = std::max(m_fShiftX, fLeft - WORDS_LEFT);  // very narrow screens: at least PLAY stays whole
     m_fShiftY = std::min(0.0f, fBottom - WORDS_BOTTOM);
+    m_fEndShiftX = std::max(std::min(0.0f, fRight - END_RIGHT), fLeft - PANEL_X + 10);
+    m_fEndShiftY = std::min(0.0f, fBottom - END_BOTTOM);
 }
 
 void CMajorRpMenuScene::SetState(bool bInGame, EConnectState connectState, int iHovered)
 {
     m_bInGame = bInGame;
     m_connectState = connectState;
+    m_iHoveredButton = iHovered;
+    if (IsEndScreenVisible())
+        return;
     if (m_connectState != EConnectState::NONE)
         m_iSelected = 0;
     else if (iHovered >= 0 && iHovered < 3 && !m_bQuitting)
@@ -188,6 +243,18 @@ int CMajorRpMenuScene::HitTest(float fX, float fY) const
 {
     if (m_bQuitting)
         return -1;
+
+    if (IsEndScreenVisible())
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            float x, y, w, h;
+            GetButtonRect(i, x, y, w, h);
+            if (fX > x && fX < x + w && fY > y && fY < y + h)
+                return i;
+        }
+        return -1;
+    }
 
     // Words first: on narrow screens they can lie over the car. The pictures have about 25 px of glow around them.
     const int iItems = m_connectState == EConnectState::NONE ? 3 : 1;
@@ -217,6 +284,207 @@ void CMajorRpMenuScene::GetStatusPosition(float& fX, float& fY) const
     fY = BASELINE + 62 + m_fShiftY;
 }
 
+void CMajorRpMenuScene::ShowEndScreen(const SMajorRpEndScreen& screen, const std::string& strFontDir)
+{
+    m_endScreen = screen;
+    m_strFontDir = strFontDir;
+    m_endScreenTime = std::chrono::steady_clock::now();
+    m_bPanelDirty = true;  // made on the next Render, which has the device
+    m_iHoveredButton = -1;
+}
+
+void CMajorRpMenuScene::CloseEndScreen()
+{
+    m_endScreen = SMajorRpEndScreen();
+    m_iSelected = 0;
+}
+
+CMajorRpMenuScene::EButton CMajorRpMenuScene::GetButton(int iItem) const
+{
+    if (!IsEndScreenVisible() || iItem < 0 || iItem > 1)
+        return EButton::NONE;
+    return BUTTONS[END_SCREENS[m_endScreen.type].iButtons[iItem]].action;
+}
+
+void CMajorRpMenuScene::GetButtonRect(int iItem, float& x, float& y, float& w, float& h) const
+{
+    // Both buttons side by side, centred under the panel
+    constexpr float        GAP = 12;
+    const SEndScreenStyle& style = END_SCREENS[m_endScreen.type];
+    const float            fFirst = BUTTONS[style.iButtons[0]].w;
+    const float            fSecond = BUTTONS[style.iButtons[1]].w;
+    x = PANEL_X + PANEL_WIDTH / 2.0f - (fFirst + GAP + fSecond) / 2 + (iItem ? fFirst + GAP : 0) + m_fEndShiftX;
+    y = BUTTONS_Y + m_fEndShiftY;
+    w = iItem ? fSecond : fFirst;
+    h = BUTTON_HEIGHT;
+}
+
+// Writes the text into a picture once, with Windows' own text drawing: names and reasons can hold any letters, and an
+// ID3DXFont would have to be released and restored around every device reset.
+bool CMajorRpMenuScene::CreatePanel()
+{
+    m_bPanelDirty = false;
+    if (m_pPanel)
+    {
+        m_pPanel->Release();
+        m_pPanel = nullptr;
+    }
+
+    const auto toWide = [](const std::string& str)
+    {
+        std::wstring wide(MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), nullptr, 0), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), wide.data(), static_cast<int>(wide.size()));
+        return wide;
+    };
+    const std::wstring fontFiles[] = {toWide(m_strFontDir + "PRP-Roboto-Regular.ttf"), toWide(m_strFontDir + "PRP-Roboto-Medium.ttf")};
+    for (const std::wstring& strFile : fontFiles)
+        AddFontResourceExW(strFile.c_str(), FR_PRIVATE, nullptr);
+
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = PANEL_WIDTH;
+    info.bmiHeader.biHeight = -PANEL_MAX_HEIGHT;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void*   pBits = nullptr;
+    HDC     hDC = CreateCompatibleDC(nullptr);
+    HBITMAP hBitmap = CreateDIBSection(hDC, &info, DIB_RGB_COLORS, &pBits, nullptr, 0);
+    bool    bOk = hDC && hBitmap && pBits;
+    if (bOk)
+    {
+        const auto makeFont = [](int iSize, int iWeight, const wchar_t* szFace)
+        {
+            return CreateFontW(-iSize, 0, 0, 0, iWeight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                               DEFAULT_PITCH | FF_SWISS, szFace);
+        };
+        HFONT   hLead = makeFont(30, FW_MEDIUM, L"PRP Roboto Medium");
+        HFONT   hName = makeFont(26, FW_NORMAL, L"PRP Roboto");
+        HFONT   hValue = makeFont(26, FW_MEDIUM, L"PRP Roboto Medium");
+        HGDIOBJ hOldBitmap = SelectObject(hDC, hBitmap);
+        HGDIOBJ hOldFont = SelectObject(hDC, hLead);
+
+        RECT   all{0, 0, PANEL_WIDTH, PANEL_MAX_HEIGHT};
+        HBRUSH hBrush = CreateSolidBrush(RGB(18, 13, 10));
+        FillRect(hDC, &all, hBrush);
+        DeleteObject(hBrush);
+        SetBkMode(hDC, TRANSPARENT);
+
+        // Returns the height of the text. DT_NOPREFIX: a player's "&" is a letter, not an underline
+        const auto write = [&](const std::string& str, HFONT hFont, COLORREF color, int x, int y, int iWidth)
+        {
+            const std::wstring strText = toWide(str);
+            const UINT         uiFormat = DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL;
+            RECT               rect{x, y, x + iWidth, y};
+            SelectObject(hDC, hFont);
+            SetTextColor(hDC, color);
+            DrawTextW(hDC, strText.c_str(), static_cast<int>(strText.size()), &rect, uiFormat | DT_CALCRECT);
+            const int iHeight = rect.bottom - rect.top;
+            rect = RECT{x, y, x + iWidth, std::min(y + iHeight, PANEL_MAX_HEIGHT - 16)};
+            DrawTextW(hDC, strText.c_str(), static_cast<int>(strText.size()), &rect, uiFormat | DT_END_ELLIPSIS);
+            return iHeight;
+        };
+
+        int y = 28;
+        y += write(m_endScreen.strLead, hLead, RGB(239, 230, 218), 40, y, PANEL_WIDTH - 80) + 14;
+        for (const auto& [strName, strValue] : m_endScreen.rows)
+        {
+            if (y > PANEL_MAX_HEIGHT - 44)
+                break;
+            write(strName, hName, RGB(169, 154, 138), 40, y, 180);
+            y += write(strValue, hValue, RGB(239, 230, 218), 230, y, PANEL_WIDTH - 270) + 10;
+        }
+        m_iPanelHeight = std::min(y + 18, PANEL_MAX_HEIGHT);
+        GdiFlush();
+
+        SelectObject(hDC, hOldFont);
+        SelectObject(hDC, hOldBitmap);
+        DeleteObject(hLead);
+        DeleteObject(hName);
+        DeleteObject(hValue);
+
+        bOk = SUCCEEDED(m_pDevice->CreateTexture(PANEL_WIDTH, PANEL_MAX_HEIGHT, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &m_pPanel, nullptr));
+        D3DLOCKED_RECT locked{};
+        if (bOk && SUCCEEDED(m_pPanel->LockRect(0, &locked, nullptr, 0)))
+        {
+            // GDI leaves the alpha channel empty: the box is almost solid, everything below it is transparent
+            for (int iRow = 0; iRow < PANEL_MAX_HEIGHT; iRow++)
+            {
+                const DWORD* pSource = static_cast<const DWORD*>(pBits) + iRow * PANEL_WIDTH;
+                DWORD*       pTarget = reinterpret_cast<DWORD*>(static_cast<BYTE*>(locked.pBits) + iRow * locked.Pitch);
+                const DWORD  dwAlpha = iRow < m_iPanelHeight ? 0xF2000000 : 0;
+                for (int x = 0; x < PANEL_WIDTH; x++)
+                    pTarget[x] = dwAlpha | (pSource[x] & 0xFFFFFF);
+            }
+            m_pPanel->UnlockRect(0);
+        }
+    }
+    if (hBitmap)
+        DeleteObject(hBitmap);
+    if (hDC)
+        DeleteDC(hDC);
+    for (const std::wstring& strFile : fontFiles)
+        RemoveFontResourceExW(strFile.c_str(), FR_PRIVATE, nullptr);
+    return bOk;
+}
+
+void CMajorRpMenuScene::DrawEndScreen()
+{
+    if (m_bPanelDirty)
+        CreatePanel();
+
+    const SEndScreenStyle& style = END_SCREENS[m_endScreen.type];
+    const float            fAge = std::chrono::duration<float>(std::chrono::steady_clock::now() - m_endScreenTime).count();
+    const float            t = Clamp01(fAge / 0.3f);
+    const float            fEased = 1 - (1 - t) * (1 - t);
+
+    // Police lights on the helicopter and the water: two red flashes, two blue ones
+    if (m_endScreen.type == SMajorRpEndScreen::BANNED && !m_bQuitting)
+    {
+        const float q = std::fmod(m_fTime * 1.4f, 1.0f);
+        SetBlend(BLEND_ADD);
+        if (q < 0.12f || (q > 0.2f && q < 0.32f))
+        {
+            Glow(560, 1040, 620, 0xFF1414, 0.55f);
+            Glow(1392 + m_fHeliX, 262 + m_fHeliY, 240, 0xFF1E1E, 0.9f);
+        }
+        else if ((q > 0.5f && q < 0.62f) || (q > 0.7f && q < 0.82f))
+        {
+            Glow(1250, 1060, 700, 0x1E46FF, 0.55f);
+            Glow(1440 + m_fHeliX, 262 + m_fHeliY, 240, 0x325AFF, 0.9f);
+        }
+    }
+
+    // The title drops onto the picture: a bit too big at first
+    const float fScale = 1 + 0.18f * (1 - fEased);
+    const float w = style.w * fScale;
+    const float h = style.h * fScale;
+    SetBlend(BLEND_PREMULTIPLIED);
+    Quad(static_cast<ETexture>(TEX_TITLES + m_endScreen.type), style.x + m_fEndShiftX - (w - style.w) / 2, style.y + m_fEndShiftY - (h - style.h) / 2, w, h,
+         Grey(fEased));
+
+    if (m_pPanel)
+    {
+        SetBlend(BLEND_ALPHA);
+        const float   x = PANEL_X + m_fEndShiftX - 0.5f;
+        const float   y = PANEL_Y + m_fEndShiftY - 0.5f;
+        const DWORD   color = Color(0xFFFFFF, fEased);
+        const SVertex vertices[] = {{x, y, 0, 1, color, 0, 0, 0, 0},
+                                    {x + PANEL_WIDTH, y, 0, 1, color, 1, 0, 0, 0},
+                                    {x, y + PANEL_MAX_HEIGHT, 0, 1, color, 0, 1, 0, 0},
+                                    {x + PANEL_WIDTH, y + PANEL_MAX_HEIGHT, 0, 1, color, 1, 1, 0, 0}};
+        m_pDevice->SetTexture(0, m_pPanel);
+        m_pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(SVertex));
+    }
+
+    SetBlend(BLEND_PREMULTIPLIED);
+    for (int i = 0; i < 2; i++)
+    {
+        float bx, by, bw, bh;
+        GetButtonRect(i, bx, by, bw, bh);
+        Quad(static_cast<ETexture>(TEX_BUTTONS + style.iButtons[i] * 2 + (i == m_iHoveredButton ? 1 : 0)), bx, by, bw, bh, Grey(fEased));
+    }
+}
+
 void CMajorRpMenuScene::BeginQuit()
 {
     if (m_bQuitting)
@@ -237,20 +505,27 @@ void CMajorRpMenuScene::Advance()
     const float fSeconds = std::min(0.05f, fNow - m_fTime);
     m_fTime = fNow;
 
+    // On the disconnect screens only the car reacts, and only when the player can drive back right away
+    const bool bEnd = IsEndScreenVisible();
     for (int i = 0; i < 3; i++)
-        m_light[i] = Approach(m_light[i], i == m_iSelected ? 1.0f : 0.0f, fSeconds, 9);
+    {
+        const bool bLit = bEnd ? i == 0 && m_endScreen.type == SMajorRpEndScreen::KICKED : i == m_iSelected;
+        m_light[i] = Approach(m_light[i], bLit ? 1.0f : 0.0f, fSeconds, 9);
+    }
+    m_fNight = Approach(m_fNight, bEnd ? END_SCREENS[m_endScreen.type].fNight : 1.0f, fSeconds, 4);
 
     // The helicopter hovers and drifts towards the word it is lighting
     const SWord& word = WORDS[GetWord(m_iSelected)];
-    const float  fTargetX = word.fAnchorX + m_fShiftX;
+    const float  fTargetX = bEnd ? END_SCREENS[m_endScreen.type].fBeamX + m_fEndShiftX : word.fAnchorX + m_fShiftX;
     m_fHeliX = Approach(m_fHeliX, std::sin(fNow * 0.55f) * 16 + (fTargetX - 1385) * 0.09f, fSeconds, 2.2f);
     m_fHeliY = std::sin(fNow * 0.9f) * 8;
 
     static const float RADIUS[] = {330, 265, 190};
     static const float TEXT_HALF_HEIGHT[] = {87, 45, 45};
     m_fBeamX = Approach(m_fBeamX, fTargetX + std::sin(fNow * 1.1f) * 7, fSeconds, 6.5f);
-    m_fBeamY = Approach(m_fBeamY, BASELINE + m_fShiftY - TEXT_HALF_HEIGHT[m_iSelected], fSeconds, 6.5f);
-    m_fBeamRadius = Approach(m_fBeamRadius, RADIUS[m_iSelected], fSeconds, 6);
+    const float fTargetY = bEnd ? END_SCREENS[m_endScreen.type].fBeamY + m_fEndShiftY : BASELINE + m_fShiftY - TEXT_HALF_HEIGHT[m_iSelected];
+    m_fBeamY = Approach(m_fBeamY, fTargetY, fSeconds, 6.5f);
+    m_fBeamRadius = Approach(m_fBeamRadius, bEnd ? END_SCREENS[m_endScreen.type].fBeamRadius : RADIUS[m_iSelected], fSeconds, 6);
 }
 
 void CMajorRpMenuScene::SetBlend(EBlend blend)
@@ -297,7 +572,8 @@ void CMajorRpMenuScene::DrawCity()
 
     // Everything but the logo gets darker...
     SetBlend(BLEND_ALPHA);
-    Quad(TEX_NIGHT, 0, 0, WIDTH, HEIGHT, 0xFFFFFFFF);
+    for (float fNight = m_fNight; fNight > 0.003f; fNight -= 1)  // more than 1 = drawn again on top
+        Quad(TEX_NIGHT, 0, 0, WIDTH, HEIGHT, Color(0xFFFFFF, fNight));
 
     // ...and the picture shines through again where the light falls: the picture, faded out by a soft disc
     {
@@ -388,6 +664,13 @@ void CMajorRpMenuScene::DrawBeam()
         fPower = 1.25f + 0.25f * std::sin(m_fTime * 14);
     else if (m_bQuitting)
         fPower = Clamp01(1 - std::chrono::duration<float>(std::chrono::steady_clock::now() - m_quitTime).count() * 1.8f);
+
+    else if (m_endScreen.type == SMajorRpEndScreen::BANNED)
+        fPower = 0.75f;
+    else if (m_endScreen.type == SMajorRpEndScreen::OFFLINE)
+        fPower = 0.28f;
+    else if (m_endScreen.type == SMajorRpEndScreen::LOST)
+        fPower = std::sin(m_fTime * 9) + std::sin(m_fTime * 23.7f) > 0.4f ? 0.9f : 0.12f;  // a bad contact
 
     const float fLampX = 1318 + m_fHeliX;
     const float fLampY = 287 + m_fHeliY;
@@ -552,13 +835,18 @@ void CMajorRpMenuScene::Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTa
         DrawCar();
         DrawBridge();
         DrawBeam();
-        if (m_connectState == EConnectState::NONE)
+        if (IsEndScreenVisible())
+            DrawEndScreen();
+        else
         {
-            for (int i = 0; i < 3; i++)
-                if (i != m_iSelected)
-                    DrawWord(i, m_light[i]);
+            if (m_connectState == EConnectState::NONE)
+            {
+                for (int i = 0; i < 3; i++)
+                    if (i != m_iSelected)
+                        DrawWord(i, m_light[i]);
+            }
+            DrawWord(m_iSelected, m_light[m_iSelected] * (m_bQuitting ? Clamp01(1 - fQuit * 1.5f) : 1));
         }
-        DrawWord(m_iSelected, m_light[m_iSelected] * (m_bQuitting ? Clamp01(1 - fQuit * 1.5f) : 1));
         DrawHelicopter();
 
         if (m_bQuitting)
@@ -593,6 +881,12 @@ void CMajorRpMenuScene::PlayClickSound(int iItem, float fVolume)
 {
     // Clicking CONNECTING... cancels it, that is not the engine starting again
     const bool bCancel = m_connectState != EConnectState::NONE;
+    if (IsEndScreenVisible())
+    {
+        const EButton button = GetButton(iItem);
+        PlaySoundFile(button == EButton::QUIT ? "quit.wav" : button == EButton::RECONNECT ? "play.wav" : "settings.wav", fVolume);
+        return;
+    }
     PlaySoundFile(iItem == 2 ? "quit.wav" : iItem == 1 || bCancel ? "settings.wav" : "play.wav", fVolume);
 }
 

@@ -807,6 +807,44 @@ void CMainMenu::MajorRpCreateScene()
     m_pMajorRpScene = std::move(pScene);
 }
 
+bool CMainMenu::MajorRpShowEndScreen(const SString& strTitle, const SString& strMessage)
+{
+    if (!m_pMajorRpScene)
+        return false;
+    const SMajorRpEndScreen screen = MajorRpParseDisconnect(strTitle, strMessage);
+    if (screen.type == SMajorRpEndScreen::NONE)
+        return false;
+
+    AddReportLog(9101, SString("MainMenu - Disconnect screen [%s] %s", *strTitle, *strMessage.Left(200).Replace("\n", "|")));
+    m_pMajorRpScene->ShowEndScreen(screen, CalcMTASAPath("MTA\\cgui\\fonts\\"));
+    m_bMajorRpWasOnServer = true;
+    m_bMajorRpServerWentDown = false;
+    m_ulMajorRpEndScreenTick = GetTickCount32();
+    return true;
+}
+
+void CMainMenu::MajorRpClickEndScreen(int iItem)
+{
+    switch (m_pMajorRpScene->GetButton(iItem))
+    {
+        case CMajorRpMenuScene::EButton::RECONNECT:
+            CCommands::GetSingleton().Execute("reconnect", "");  // restarts the game and joins again
+            break;
+        case CMajorRpMenuScene::EButton::MAIN_MENU:
+            m_pMajorRpScene->CloseEndScreen();
+            SetMenuUnhovered();
+            break;
+        case CMajorRpMenuScene::EButton::QUIT:
+            m_pMajorRpScene->BeginQuit();
+            break;
+        case CMajorRpMenuScene::EButton::DISCORD:
+            MajorRpLinkClick(0);
+            break;
+        default:
+            break;
+    }
+}
+
 int CMainMenu::MajorRpGetItemIndex(const sMenuItem* pItem) const
 {
     for (size_t i = 0; i < m_menuItems.size(); i++)
@@ -823,7 +861,10 @@ void CMainMenu::MajorRpUpdateScene()
 
     CConnectManager* pConnect = CCore::GetSingleton().GetConnectManager();
     auto             connectState = CMajorRpMenuScene::EConnectState::NONE;
-    if (!m_bIsIngame)
+    if (pConnect && pConnect->IsConnecting())
+        m_pMajorRpScene->CloseEndScreen();  // on the way to the server again
+    // The mod is still being unloaded when a disconnect screen comes up; that must not look like joining
+    if (!m_bIsIngame && !m_pMajorRpScene->IsEndScreenVisible())
     {
         if (pConnect && pConnect->IsConnecting())
             connectState = CMajorRpMenuScene::EConnectState::CONNECTING;
@@ -1198,6 +1239,10 @@ void CMainMenu::OnEscapePressedOffLine()
 #if MAJORRP_MENU_MAP
     MajorRpShowMapView(false);  // Portland RP: ESC closes the offline map
 #endif
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene)
+        m_pMajorRpScene->CloseEndScreen();
+#endif
     m_ServerBrowser.SetVisible(false);
     m_Credits.SetVisible(false);
     m_pNewsBrowser->SetVisible(false);
@@ -1264,6 +1309,10 @@ void CMainMenu::SetIsIngame(bool bIsIngame)
     if (m_bIsIngame != bIsIngame)
     {
         m_bIsIngame = bIsIngame;
+#if MAJORRP_MENU_SCENE
+        if (bIsIngame)
+            m_bMajorRpWasOnServer = true;
+#endif
         m_Settings.SetIsModLoaded(bIsIngame);
         CCore::GetSingleton().GetFPSLimiter()->Reset();
         MajorRpLayoutItems(bIsIngame);
@@ -1447,7 +1496,24 @@ void CMainMenu::MajorRpUpdateServerStatus()
     else if (strResult == "NoReply" || m_pMajorRpServerQuery->bSkipped)
         iState = 0;
 
-    if ((m_pMajorRpServerQuery->bScanned || m_pMajorRpServerQuery->bSkipped) && ulNow - m_ulMajorRpQueryTick > 30000)
+    unsigned long ulInterval = 30000;
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene && m_pMajorRpScene->GetEndScreen() == SMajorRpEndScreen::OFFLINE)
+    {
+        // Waiting for the server to come back: ask more often, and join as soon as it answers. Right after the
+        // message the old server process may still answer, so it has to be seen offline first (or 20 seconds pass).
+        ulInterval = 5000;
+        if (iState == 0)
+            m_bMajorRpServerWentDown = true;
+        if (strResult == "ParsedQuery" && (m_bMajorRpServerWentDown || ulNow - m_ulMajorRpEndScreenTick > 20000))
+        {
+            m_pMajorRpScene->CloseEndScreen();
+            CCommands::GetSingleton().Execute("reconnect", "");
+        }
+    }
+#endif
+
+    if ((m_pMajorRpServerQuery->bScanned || m_pMajorRpServerQuery->bSkipped) && ulNow - m_ulMajorRpQueryTick > ulInterval)
     {
         m_pMajorRpServerQuery->ResetForRefresh();
         m_ulMajorRpQueryTick = ulNow;
@@ -1529,6 +1595,13 @@ void CMainMenu::MajorRpUpdateConnectState()
 {
     if (!m_pMajorRpStatus)
         return;
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene && m_pMajorRpScene->IsEndScreenVisible())
+    {
+        m_pMajorRpStatus->SetVisible(false);
+        return;
+    }
+#endif
 
     CConnectManager* pConnect = CCore::GetSingleton().GetConnectManager();
     const bool       bServerConnecting = pConnect && pConnect->IsConnecting();
@@ -1802,6 +1875,14 @@ bool CMainMenu::OnMenuClick(CGUIMouseEventArgs Args)
 #if MAJORRP_MENU_V2
     MajorRpPlaySound(MAJORRP_SOUND_CLICK);
 #endif
+#if MAJORRP_MENU_SCENE
+    if (m_pMajorRpScene && m_pMajorRpScene->IsEndScreenVisible())
+    {
+        if (Args.button == LeftButton && m_ucFade == FADE_VISIBLE)
+            MajorRpClickEndScreen(MajorRpGetItemIndex(m_pHoveredItem));
+        return true;
+    }
+#endif
 
     // Possible disconnect question for user
     if (g_pCore->IsConnected())
@@ -1910,6 +1991,14 @@ bool CMainMenu::OnQuickConnectButtonClick(CGUIElement* pElement, bool left)
         return true;
     }
 
+#if MAJORRP_MENU_SCENE
+    if (m_bMajorRpWasOnServer)
+    {
+        // A second join in the same game process hangs, so restart the game and join from there
+        CCommands::GetSingleton().Execute("reconnect", "");
+        return true;
+    }
+#endif
     g_pCore->GetCommands()->Execute("connect", SString("%s %u", MAJORRP_SERVER_HOST, MAJORRP_SERVER_PORT));
     return true;
 }

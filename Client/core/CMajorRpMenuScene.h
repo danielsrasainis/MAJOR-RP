@@ -14,6 +14,7 @@
 #include <chrono>
 #include <string>
 #include <vector>
+#include "CMajorRpEndScreen.h"
 
 struct IDirect3DDevice9;
 struct IDirect3DTexture9;
@@ -51,6 +52,23 @@ public:
     // Item at a scene position, or -1. Besides the words, the car, the skyscraper and the bridge can be clicked.
     int HitTest(float fX, float fY) const;
 
+    // Disconnect screen (banned, kicked, ...) instead of the words. While it is shown, HitTest returns the number of
+    // the button and SetState's iHovered means that too.
+    enum class EButton
+    {
+        NONE,
+        RECONNECT,
+        MAIN_MENU,
+        QUIT,
+        DISCORD,
+    };
+    // strFontDir ends with a backslash
+    void    ShowEndScreen(const SMajorRpEndScreen& screen, const std::string& strFontDir);
+    void    CloseEndScreen();
+    int     GetEndScreen() const { return m_endScreen.type; }
+    bool    IsEndScreenVisible() const { return m_endScreen.type != SMajorRpEndScreen::NONE; }
+    EButton GetButton(int iItem) const;
+
     // Centre of the free line below PLAY, for the status text
     void GetStatusPosition(float& fX, float& fY) const;
 
@@ -75,7 +93,9 @@ private:
         TEX_DISC,
         TEX_BEAM,
         TEX_WORDS,  // for every word: normal, lit
-        TEX_COUNT = TEX_WORDS + 12,
+        TEX_TITLES = TEX_WORDS + 12,
+        TEX_BUTTONS = TEX_TITLES + 6,  // for every button: normal, hovered
+        TEX_COUNT = TEX_BUTTONS + 12,
     };
 
     enum EBlend
@@ -96,6 +116,9 @@ private:
     };
 
     int  GetWord(int iItem) const;
+    void GetButtonRect(int iItem, float& x, float& y, float& w, float& h) const;
+    void DrawEndScreen();
+    bool CreatePanel();
     void Advance();
     void SetBlend(EBlend blend);
     void Quad(ETexture texture, float x, float y, float w, float h, unsigned long color, float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1);
@@ -118,6 +141,17 @@ private:
     int           m_iSelected = 0;
     float         m_fShiftX = 0;
     float         m_fShiftY = 0;
+
+    SMajorRpEndScreen                     m_endScreen;
+    std::string                           m_strFontDir;
+    std::chrono::steady_clock::time_point m_endScreenTime;
+    IDirect3DTexture9*                    m_pPanel = nullptr;  // the dark box with the text
+    bool                                  m_bPanelDirty = false;
+    int                                   m_iPanelHeight = 0;
+    int                                   m_iHoveredButton = -1;
+    float                                 m_fEndShiftX = 0;
+    float                                 m_fEndShiftY = 0;
+    float                                 m_fNight = 1;
 
     std::chrono::steady_clock::time_point m_startTime;
     std::chrono::steady_clock::time_point m_quitTime;

@@ -759,6 +759,14 @@ void CCore::SetMessageProcessor(pfnProcessMessage pfnMessageProcessor)
 
 void CCore::ShowMessageBox(const char* szTitle, const char* szText, unsigned int uiFlags, GUI_CALLBACK* ResponseHandler)
 {
+#if MAJORRP_MENU_SCENE
+    // Portland RP: disconnects (banned, kicked, ...) have their own screen in the main menu
+    if (m_pLocalGUI && m_pLocalGUI->GetMainMenu() && m_pLocalGUI->GetMainMenu()->MajorRpShowEndScreen(szTitle, szText))
+    {
+        RemoveMessageBox();
+        return;
+    }
+#endif
     RemoveMessageBox();
 
     // Create the message box
@@ -791,6 +799,14 @@ void CCore::RemoveMessageBox(bool bNextFrame)
 //
 void CCore::ShowErrorMessageBox(const SString& strTitle, SString strMessage, const SString& strTroubleLink)
 {
+#if MAJORRP_MENU_SCENE
+    // Portland RP: disconnects (banned, kicked, ...) have their own screen in the main menu
+    if (m_pLocalGUI && m_pLocalGUI->GetMainMenu() && m_pLocalGUI->GetMainMenu()->MajorRpShowEndScreen(strTitle, strMessage))
+    {
+        RemoveMessageBox();
+        return;
+    }
+#endif
     if (strTroubleLink.empty())
     {
         CCore::GetSingleton().ShowMessageBox(strTitle, strMessage, MB_BUTTON_OK | MB_ICON_ERROR);

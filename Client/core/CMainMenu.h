@@ -89,6 +89,9 @@ public:
     bool MajorRpCanShowConnectState();
     // MAJOR RP: orange text above PLAY that fades out after a few seconds
     void MajorRpShowConnectError(const SString& strMessage);
+    // Portland RP: BANNED, KICKED, SERVER OFFLINE, ... screen instead of a message box. Returns false if the message
+    // isn't about being disconnected (or the menu can't draw it), then the caller shows its message box.
+    bool MajorRpShowEndScreen(const SString& strTitle, const SString& strMessage);
 
 private:
     // MAJOR RP: menu animations and sounds
@@ -124,6 +127,10 @@ private:
     std::unique_ptr<CGUITexture>       m_pMajorRpSceneTexture;
     std::unique_ptr<CMajorRpMenuScene> m_pMajorRpScene;
     bool                               m_bMajorRpExitSent = false;
+    void                               MajorRpClickEndScreen(int iItem);
+    bool                               m_bMajorRpWasOnServer = false;    // a second join needs a fresh game process
+    bool                               m_bMajorRpServerWentDown = false;  // seen offline since the SERVER OFFLINE screen
+    unsigned long                      m_ulMajorRpEndScreenTick = 0;
 
     // MAJOR RP: PLAY -> "CONNECTING..." state
     void                          MajorRpUpdateConnectState();
