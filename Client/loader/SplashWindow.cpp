@@ -533,6 +533,12 @@ void ShowSplash(HINSTANCE instance)
     else if (!shown)
     {
         shown = true;
+
+        // The first call comes with the instance of the launcher .exe, but the logo is a resource of this .dll
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&g_splashThread), &module))
+            instance = module;
         g_splashThread.Create(instance);
     }
 }

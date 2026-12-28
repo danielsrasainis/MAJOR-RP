@@ -48,7 +48,7 @@ public:
     // so they are never cut off.
     void SetVisibleArea(float fLeft, float fTop, float fRight, float fBottom);
 
-    // iHovered: 0 = PLAY / CONTINUE, 1 = SETTINGS, 2 = QUIT, -1 = nothing (the light stays where it is)
+    // iHovered: 0 = PLAY / CONTINUE, 1 = SETTINGS, 2 = QUIT, -1 = nothing (the searchlight goes out)
     void SetState(bool bInGame, EConnectState connectState, int iHovered);
 
     // Item at a scene position, or -1. Besides the words, the car, the skyscraper and the bridge can be clicked.
@@ -146,6 +146,7 @@ private:
     bool          m_bInGame = false;
     EConnectState m_connectState = EConnectState::NONE;
     int           m_iSelected = 0;
+    bool          m_bLightOn = false;  // something is hovered or happening
     float         m_fShiftX = 0;
     float         m_fShiftY = 0;
 
@@ -167,7 +168,8 @@ private:
     float                                 m_fTime = 0;
 
     // Animated values
-    std::array<float, 3> m_light{1, 0, 0};
+    std::array<float, 3> m_light{};
+    float                m_fPower = 0;  // of the searchlight
     float                m_fBeamX = 1400;
     float                m_fBeamY = 900;
     float                m_fBeamRadius = 300;

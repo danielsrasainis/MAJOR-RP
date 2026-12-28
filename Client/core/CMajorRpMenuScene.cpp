@@ -221,6 +221,7 @@ void CMajorRpMenuScene::SetState(bool bInGame, EConnectState connectState, int i
     m_iHoveredButton = iHovered;
     if (IsEndScreenVisible())
         return;
+    m_bLightOn = m_connectState != EConnectState::NONE || m_bQuitting || iHovered >= 0;
     if (m_connectState != EConnectState::NONE)
         m_iSelected = 0;
     else if (iHovered >= 0 && iHovered < 3 && !m_bQuitting)
@@ -537,15 +538,19 @@ void CMajorRpMenuScene::Advance()
     const bool bEnd = IsEndScreenVisible();
     for (int i = 0; i < 3; i++)
     {
-        const bool bLit = IsSettingsOpen() ? false : bEnd ? i == 0 && m_endScreen.type == SMajorRpEndScreen::KICKED : i == m_iSelected;
+        const bool bLit = IsSettingsOpen() ? false : bEnd ? i == 0 && m_endScreen.type == SMajorRpEndScreen::KICKED : m_bLightOn && i == m_iSelected;
         m_light[i] = Approach(m_light[i], bLit ? 1.0f : 0.0f, fSeconds, 9);
     }
     m_fNight = Approach(m_fNight, bEnd ? END_SCREENS[m_endScreen.type].fNight : 1.0f, fSeconds, 6);
 
+    const bool bLightOn = !IsSettingsOpen() && (bEnd || m_bLightOn);
+    const bool bWasOff = m_fPower < 0.02f;
+    m_fPower = Approach(m_fPower, bLightOn ? 1.0f : 0.0f, fSeconds, 11);
+
     // The helicopter hovers and drifts towards the word it is lighting
     const SWord& word = WORDS[GetWord(m_iSelected)];
     const float  fTargetX = bEnd ? END_SCREENS[m_endScreen.type].fBeamX + m_fEndShiftX : word.fAnchorX + m_fShiftX;
-    m_fHeliX = Approach(m_fHeliX, std::sin(fNow * 0.55f) * 16 + (fTargetX - 1385) * 0.09f, fSeconds, 2.2f);
+    m_fHeliX = Approach(m_fHeliX, std::sin(fNow * 0.55f) * 16 + (bLightOn ? (fTargetX - 1385) * 0.09f : 0), fSeconds, 2.2f);
     m_fHeliY = std::sin(fNow * 0.9f) * 8;
 
     static const float RADIUS[] = {330, 265, 190};
@@ -554,6 +559,13 @@ void CMajorRpMenuScene::Advance()
     const float fTargetY = bEnd ? END_SCREENS[m_endScreen.type].fBeamY + m_fEndShiftY : BASELINE + m_fShiftY - TEXT_HALF_HEIGHT[m_iSelected];
     m_fBeamY = Approach(m_fBeamY, fTargetY, fSeconds, 6.5f);
     m_fBeamRadius = Approach(m_fBeamRadius, bEnd ? END_SCREENS[m_endScreen.type].fBeamRadius : RADIUS[m_iSelected], fSeconds, 6);
+    if (bWasOff)
+    {
+        // Comes on right at the word instead of travelling there from the last one
+        m_fBeamX = fTargetX;
+        m_fBeamY = fTargetY;
+        m_fBeamRadius = bEnd ? END_SCREENS[m_endScreen.type].fBeamRadius : RADIUS[m_iSelected];
+    }
 }
 
 void CMajorRpMenuScene::SetBlend(EBlend blend)
@@ -605,18 +617,20 @@ void CMajorRpMenuScene::DrawCity()
 
     // ...and the picture shines through again where the light falls: the picture, faded out by a soft disc
     {
+        const DWORD color = Color(0xFFFFFF, m_fPower);
         const float x0 = m_fBeamX - m_fBeamRadius * 1.2f, x1 = m_fBeamX + m_fBeamRadius * 1.2f;
         const float fCentreY = m_fBeamY + m_fBeamRadius * 0.12f;
         const float y0 = fCentreY - m_fBeamRadius * 0.6f, y1 = fCentreY + m_fBeamRadius * 0.6f;
-        const auto  vertex = [](float x, float y, float u2, float v2) { return SVertex{x - 0.5f, y - 0.5f, 0, 1, 0xFFFFFFFF, x / WIDTH, y / HEIGHT, u2, v2}; };
+        const auto  vertex = [color](float x, float y, float u2, float v2) { return SVertex{x - 0.5f, y - 0.5f, 0, 1, color, x / WIDTH, y / HEIGHT, u2, v2}; };
         const SVertex vertices[] = {vertex(x0, y0, 0, 0), vertex(x1, y0, 1, 0), vertex(x0, y1, 0, 1), vertex(x1, y1, 1, 1)};
 
         m_pDevice->SetTexture(0, m_textures[TEX_SCENE]);
         m_pDevice->SetTexture(1, m_textures[TEX_DISC]);
         m_pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
         m_pDevice->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-        m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+        m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
         m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
         m_pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(SVertex));
         m_pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
         m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
@@ -700,6 +714,10 @@ void CMajorRpMenuScene::DrawBeam()
     else if (m_endScreen.type == SMajorRpEndScreen::LOST)
         fPower = std::sin(m_fTime * 9) + std::sin(m_fTime * 23.7f) > 0.4f ? 0.9f : 0.12f;  // a bad contact
 
+    fPower *= m_fPower;
+    if (fPower < 0.003f)
+        return;
+
     const float fLampX = 1318 + m_fHeliX;
     const float fLampY = 287 + m_fHeliY;
     const float fBaseY = m_fBeamY + m_fBeamRadius * 0.1f;
@@ -775,7 +793,7 @@ void CMajorRpMenuScene::DrawHelicopter()
         Glow(fCentreX + 155 * fCos + 18 * fSin, fCentreY + 155 * fSin - 18 * fCos, 40, 0xFFFFFF, 0.9f);
 
     if (!m_bQuitting)
-        Glow(1318 + m_fHeliX, 287 + m_fHeliY, 62, 0xFFF4DE, 1);
+        Glow(1318 + m_fHeliX, 287 + m_fHeliY, 62, 0xFFF4DE, m_fPower);
 }
 
 void CMajorRpMenuScene::Render(IDirect3DDevice9* pDevice, IDirect3DTexture9* pTarget)
