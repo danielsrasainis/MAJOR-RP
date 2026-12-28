@@ -88,6 +88,7 @@ public:
     void                InitHooks_DeviceSelection();
     void                InitHooks_Explosions();
     void                InitHooks_Tasks();
+    void                InitHooks_PortlandTunnelWater();
     CRemoteDataStorage* CreateRemoteDataStorage();
     void                DestroyRemoteDataStorage(CRemoteDataStorage* pData);
     void                AddRemoteDataStorage(CPlayerPed* pPed, CRemoteDataStorage* pData);

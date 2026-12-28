@@ -452,6 +452,9 @@ int CGUIGridList_Impl::SetItemText(int iRow, int hColumn, const char* szText, bo
 
         if (!pItem)
         {
+            // Portland RP: an invalid column made setItem throw after the item was created (leak + log spam)
+            if (columnIndex < 0 || columnIndex >= GetColumnCount())
+                return 0;
             pItem = new CGUIListItem_Impl(szText, bNumber);
             CEGUI::ListboxItem* pListboxItem = pItem->GetListItem();
             list->setItem(pListboxItem, CEGUI::MCLGridRef(iRow, columnIndex), bFast);

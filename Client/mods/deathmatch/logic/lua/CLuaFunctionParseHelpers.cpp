@@ -463,6 +463,13 @@ ADD_ENUM(FONT_BANKGOTHIC, "bankgothic")
 ADD_ENUM(FONT_DIPLOMA, "diploma")
 ADD_ENUM(FONT_BECKETT, "beckett")
 ADD_ENUM(FONT_UNIFONT, "unifont")
+ADD_ENUM(FONT_ANTON, "anton")  // Portland RP built-in fonts
+ADD_ENUM(FONT_SIGNPAINTER, "signpainter")
+ADD_ENUM(FONT_ANGRYBIRDS, "angrybirds")
+ADD_ENUM(FONT_INTER_LIGHT, "inter-light")
+ADD_ENUM(FONT_ROBOTO, "roboto")
+ADD_ENUM(FONT_ROBOTO_MEDIUM, "roboto-medium")
+ADD_ENUM(FONT_ROBOTO_BOLD, "roboto-bold")
 IMPLEMENT_ENUM_END_DEFAULTS("font-type", FONT_DEFAULT, "")
 
 IMPLEMENT_ENUM_BEGIN(eFontQuality)
@@ -1105,7 +1112,8 @@ void MixedReadMaterialString(CScriptArgReader& argStream, CClientMaterial*& pMat
         {
             CResource* pFileResource = pParentResource;
             SString    strPath, strMetaPath;
-            if (CResourceManager::ParseResourcePathInput(strFilePath, pFileResource, &strPath, &strMetaPath))
+            if (CResourceManager::ParseMajorRpBuiltinPath(strFilePath, &strPath, &strMetaPath) ||
+                CResourceManager::ParseResourcePathInput(strFilePath, pFileResource, &strPath, &strMetaPath))
             {
                 SString strUniqueName = SString("%s*%s*%s", pParentResource->GetName(), pFileResource->GetName(), strMetaPath.c_str()).Replace("\\", "/");
                 pMaterialElement = g_pClientGame->GetManager()->GetRenderElementManager()->FindAutoTexture(strPath, strUniqueName);

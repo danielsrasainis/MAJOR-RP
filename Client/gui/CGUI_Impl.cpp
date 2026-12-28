@@ -35,18 +35,30 @@ void CGUI_Impl::DestroyElementRecursive(CGUIElement* pElement)
     delete pElement;
 }
 
+#include "majorrp_config.h"
+// Portland RP: the UI uses Windows Tahoma ("default" / "default-bold"); our own fonts live in MTA/cgui/fonts
 #define CGUI_MTA_DEFAULT_FONT      "tahoma.ttf"    // %WINDIR%/font/<...>
 #define CGUI_MTA_DEFAULT_FONT_BOLD "tahomabd.ttf"  // %WINDIR%/font/<...>
-#define CGUI_MTA_CLEAR_FONT        "verdana.ttf"   // %WINDIR%/font/<...>
-
 #define CGUI_MTA_DEFAULT_REG      "Tahoma (TrueType)"
 #define CGUI_MTA_DEFAULT_REG_BOLD "Tahoma Bold (TrueType)"
+#if MAJORRP_SINGLE_SKIN
+#define CGUI_PORTLAND_ANTON_FONT   "cgui/fonts/Anton.ttf"   // GTA/MTA/<...>
+#endif
+#define CGUI_MTA_CLEAR_FONT        "verdana.ttf"   // %WINDIR%/font/<...>
+
 #define CGUI_MTA_CLEAR_REG        "Verdana (TrueType)"
 
+#if MAJORRP_SINGLE_SKIN
+// Portland RP: unifont/sans/saheader/sagothic are not shipped. English only, so no substitute font;
+// "sa-header"/"sa-gothic" (used by scripts' guiSetFont) are Anton, "sans" is Tahoma.
+#define CGUI_SA_HEADER_FONT      CGUI_PORTLAND_ANTON_FONT
+#define CGUI_SA_GOTHIC_FONT      CGUI_PORTLAND_ANTON_FONT
+#else
 #define CGUI_MTA_SUBSTITUTE_FONT "cgui/unifont.ttf"   // GTA/MTA/<...>
 #define CGUI_MTA_SANS_FONT       "cgui/sans.ttf"      // GTA/MTA/<...>
 #define CGUI_SA_HEADER_FONT      "cgui/saheader.ttf"  // GTA/MTA/<...>
 #define CGUI_SA_GOTHIC_FONT      "cgui/sagothic.ttf"  // GTA/MTA/<...>
+#endif
 #define CGUI_SA_HEADER_SIZE      26
 #define CGUI_SA_GOTHIC_SIZE      47
 #define CGUI_MTA_SANS_FONT_SIZE  9
@@ -117,6 +129,14 @@ CGUI_Impl::CGUI_Impl(IDirect3DDevice9* pDevice)
     // Load our fonts
     SString strFontsPath = PathJoin(GetSystemWindowsPath(), "fonts");
 
+#if MAJORRP_SINGLE_SKIN
+    // Portland RP: unifont is not shipped, but CEGUI always needs a substitute font: every character a UI font
+    // lacks (an accented letter or a symbol, e.g. in a player name) is looked up in it, and with none set cgui.dll crashed
+    // (null pointer, build 46746010862). Windows Arial covers Latin, Greek and Cyrillic, so it takes that role.
+    m_pUniFont = (CGUIFont_Impl*)CreateFntFromWinFont("unifont", "Arial (TrueType)", "arial.ttf", 9, 0);
+    if (m_pUniFont)
+        m_pFontManager->setSubstituteFont(m_pUniFont->GetFont());
+#else
     try
     {
         m_pUniFont = (CGUIFont_Impl*)CreateFnt("unifont", CGUI_MTA_SUBSTITUTE_FONT, 9, 0, false);
@@ -127,6 +147,7 @@ CGUI_Impl::CGUI_Impl(IDirect3DDevice9* pDevice)
         SString strMessage = e.getMessage().c_str();
         BrowseToSolution("create-fonts", EXIT_GAME_FIRST | ASK_GO_ONLINE, SString("Error loading fonts!\n\n%s", *strMessage));
     }
+#endif
 
     // Window fonts first
     m_pDefaultFont = (CGUIFont_Impl*)CreateFntFromWinFont("default-normal", CGUI_MTA_DEFAULT_REG, CGUI_MTA_DEFAULT_FONT, 9, 0);
@@ -134,11 +155,39 @@ CGUI_Impl::CGUI_Impl(IDirect3DDevice9* pDevice)
     m_pBoldFont = (CGUIFont_Impl*)CreateFntFromWinFont("default-bold-small", CGUI_MTA_DEFAULT_REG_BOLD, CGUI_MTA_DEFAULT_FONT_BOLD, 8, 0);
     m_pClearFont = (CGUIFont_Impl*)CreateFntFromWinFont("clear-normal", CGUI_MTA_CLEAR_REG, CGUI_MTA_CLEAR_FONT, 9);
 
+#if MAJORRP_SINGLE_SKIN
+    // Portland RP: Anton for window titles (skin), the main menu and the download box.
+    // If Anton can't be loaded, the label falls back to Tahoma Bold so the game still starts.
+    const struct { const char* name; unsigned int size;
+    } antonFonts[] = {
+        {"majorrp-title", 10},
+        {"majorrp-title-big", 15},
+        {"majorrp-big", 22},
+        {"majorrp-menu", 14},
+    };
+    for (const auto& font : antonFonts)
+    {
+        try
+        {
+            CreateFnt(font.name, CGUI_PORTLAND_ANTON_FONT, font.size, 0, false);
+        }
+        catch (const CEGUI::Exception&)
+        {
+            CreateFntFromWinFont(font.name, CGUI_MTA_DEFAULT_REG_BOLD, CGUI_MTA_DEFAULT_FONT_BOLD, font.size, 0);
+        }
+    }
+    CreateFntFromWinFont("majorrp-stat", CGUI_MTA_DEFAULT_REG_BOLD, CGUI_MTA_DEFAULT_FONT_BOLD, 12, 0);
+#endif
+
     try
     {
         m_pSAHeaderFont = (CGUIFont_Impl*)CreateFnt("sa-header", CGUI_SA_HEADER_FONT, CGUI_SA_HEADER_SIZE, 0, true);
         m_pSAGothicFont = (CGUIFont_Impl*)CreateFnt("sa-gothic", CGUI_SA_GOTHIC_FONT, CGUI_SA_GOTHIC_SIZE, 0, true);
+#if MAJORRP_SINGLE_SKIN
+        m_pSansFont = (CGUIFont_Impl*)CreateFntFromWinFont("sans", CGUI_MTA_DEFAULT_REG, CGUI_MTA_DEFAULT_FONT, CGUI_MTA_SANS_FONT_SIZE, 0);
+#else
         m_pSansFont = (CGUIFont_Impl*)CreateFnt("sans", CGUI_MTA_SANS_FONT, CGUI_MTA_SANS_FONT_SIZE, 0, false);
+#endif
     }
     catch (const CEGUI::Exception& e)
     {
@@ -700,6 +749,18 @@ eCursorType CGUI_Impl::GetCursorType()
         return CURSORTYPE_MOVE;
     else
         return CURSORTYPE_DEFAULT;
+}
+
+void CGUI_Impl::SetMouseCursorImage(const char* szImageName)
+{
+    try
+    {
+        CEGUI::MouseCursor::getSingleton().setImage("CGUI-Images", szImageName);
+    }
+    catch (const CEGUI::Exception&)
+    {
+        // Image missing from the skin: keep the current cursor
+    }
 }
 
 void CGUI_Impl::AddChild(CGUIElement_Impl* pChild)

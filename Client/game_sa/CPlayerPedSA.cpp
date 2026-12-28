@@ -145,6 +145,20 @@ CPlayerPedSA::~CPlayerPedSA()
             pGame->GetProjectileInfo()->RemoveEntityReferences(this);
             world->Remove(m_pInterface, CPlayerPed_Destructor);
 
+            // Portland RP (2026-12-02): on /reconnect a script's custom ped model (engineRequestModel) can be
+            // freed before the ped that still wears it is deleted. GTA's destructor then releases the model
+            // through an empty model slot and crashes (gta_sa.exe+0xC4BB0). Hand the ped CJ's model first,
+            // with a reference, so the destructor has a real model to release.
+            const unsigned short usModel = m_pInterface->m_nModelIndex;
+            if (usModel < pGame->GetBaseIDforTXD() && CModelInfoSAInterface::GetModelInfo(usModel) == nullptr)
+            {
+                if (CBaseModelInfoSAInterface* pCJ = CModelInfoSAInterface::GetModelInfo(0))
+                {
+                    pCJ->usNumberOfRefs++;
+                    m_pInterface->m_nModelIndex = 0;
+                }
+            }
+
             m_pInterface->Destructor(true);
         }
         BeingDeleted = true;

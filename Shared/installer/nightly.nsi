@@ -92,10 +92,10 @@ Var UninstallExePath
     !define REVISION_TAG ""
 !endif
 
-!define PRODUCT_NAME "MTA:SA ${0.0}"
-!define PRODUCT_NAME_NO_VER "MTA:SA"
+!define PRODUCT_NAME "MAJOR RP"
+!define PRODUCT_NAME_NO_VER "MAJOR RP"
 
-!define PRODUCT_PUBLISHER "Multi Theft Auto"
+!define PRODUCT_PUBLISHER "MAJOR RP"
 !define PRODUCT_WEB_SITE "https://www.multitheftauto.com"
 !define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\Multi Theft Auto ${0.0}.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
@@ -146,7 +146,7 @@ Page custom CustomDirectoryPage CustomDirectoryPageLeave
 ;Note: Assumes NSIS Unicode edition compiler
 !define MUI_LANGDLL_ALLLANGUAGES
 !define MUI_LANGDLL_REGISTRY_ROOT "HKLM"
-!define MUI_LANGDLL_REGISTRY_KEY "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}"
+!define MUI_LANGDLL_REGISTRY_KEY "SOFTWARE\MAJOR RP All\${0.0}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 !insertmacro MUI_RESERVEFILE_LANGDLL ;Solid compression optimization for multilang
 
@@ -183,7 +183,7 @@ Page custom CustomDirectoryPage CustomDirectoryPageLeave
     !else
         !define VI_PRODUCT_VERSION "${0.0.0}.0"
     !endif
-    !define VI_PRODUCT_NAME "MTA San Andreas"
+    !define VI_PRODUCT_NAME "MAJOR RP"
     !define VI_COMPANY_NAME "Multi Theft Auto"
     !define /date DATE_YEAR "%Y"
     !define VI_LEGAL_COPYRIGHT "(C) 2003 - ${DATE_YEAR} Multi Theft Auto"
@@ -240,7 +240,7 @@ Function LaunchLink
     SetOutPath "$INSTDIR"
     # Problem: 'non-admin nsis' and 'admin nsis' run at the same time and can have different values for $INSTDIR
     # Fix: Copy to temp variable
-    StrCpy $1 "$INSTDIR\Multi Theft Auto.exe"
+    StrCpy $1 "$INSTDIR\Launcher.exe"
     !insertmacro UAC_AsUser_ExecShell "" "$1" "" "" ""
 FunctionEnd
 
@@ -281,12 +281,12 @@ Function .onInit
 
     SetShellVarContext all
 
-    ${LogSetFileName} "$APPDATA\MTA San Andreas All\Common\Installer" "nsis.log"
+    ${LogSetFileName} "$APPDATA\MAJOR RP All\Common\Installer" "nsis.log"
     ${LogText} "${PRODUCT_VERSION} ${REVISION_TAG}"
     ${LogText} "+Function begin - .onInit"
 
     ; Try to find previously saved MTA:SA install path
-    ReadRegStr $Install_Dir HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location"
+    ReadRegStr $Install_Dir HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location"
     ${If} $Install_Dir == ""
         ReadRegStr $Install_Dir HKLM "SOFTWARE\Multi Theft Auto: San Andreas ${0.0}" "Last Install Location"
     ${EndIf}
@@ -295,13 +295,13 @@ Function .onInit
     ${EndIf}
 
     ${If} $Install_Dir == ""
-        strcpy $Install_Dir "$PROGRAMFILES\MTA San Andreas ${0.0}"
+        strcpy $Install_Dir "$PROGRAMFILES\MAJOR RP"
     ${EndIf}
     strcpy $INSTDIR $Install_Dir
     ${LogText} "Using install directory:'$INSTDIR'"
 
     ; Setup for install dir dialog
-    strcpy $DEFAULT_INSTDIR "$PROGRAMFILES\MTA San Andreas ${0.0}"
+    strcpy $DEFAULT_INSTDIR "$PROGRAMFILES\MAJOR RP"
     strcpy $LAST_INSTDIR $Install_Dir
     strcpy $CUSTOM_INSTDIR $DEFAULT_INSTDIR
     ${If} $DEFAULT_INSTDIR == $LAST_INSTDIR
@@ -323,7 +323,7 @@ Function .onInit
     ${EndIf}
 
     ; Try to find previously saved GTA:SA install path
-    ReadRegStr $2 HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\Common" "GTA:SA Path"
+    ReadRegStr $2 HKLM "SOFTWARE\MAJOR RP All\Common" "GTA:SA Path"
     ${If} $2 == ""
         ReadRegStr $2 HKCU "SOFTWARE\Multi Theft Auto: San Andreas" "GTA:SA Path"
     ${EndIf}
@@ -379,8 +379,8 @@ Function .onInstSuccess
     ${LogText} "+Function begin - .onInstSuccess"
     SetShellVarContext all
 
-    WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\Common" "GTA:SA Path" $GTA_DIR
-    WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location" $INSTDIR
+    WriteRegStr HKLM "SOFTWARE\MAJOR RP All\Common" "GTA:SA Path" $GTA_DIR
+    WriteRegStr HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location" $INSTDIR
 
     # Add 'MaxLoaderThreads' DWORD value for gta_sa.exe to disable multi-threaded loading of DLLs.
     WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\gta_sa.exe" "MaxLoaderThreads" 1
@@ -395,11 +395,11 @@ Function .onInstSuccess
     WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\gta_sa.exe" "DumpType" 1
     WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\gta_sa.exe" "DumpCount" 10
     WriteRegExpandStr HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\gta_sa.exe" "DumpFolder" "$INSTDIR\MTA\dumps\private"
-    # Configure for Multi Theft Auto.exe (loader process)
+    # Configure for Launcher.exe (loader process)
     ; DumpType: 0=Custom, 1=MiniDump, 2=FullDump - use 1 for smaller dumps
-    WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Multi Theft Auto.exe" "DumpType" 1
-    WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Multi Theft Auto.exe" "DumpCount" 10
-    WriteRegExpandStr HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Multi Theft Auto.exe" "DumpFolder" "$INSTDIR\MTA\dumps\private"
+    WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Launcher.exe" "DumpType" 1
+    WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Launcher.exe" "DumpCount" 10
+    WriteRegExpandStr HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Launcher.exe" "DumpFolder" "$INSTDIR\MTA\dumps\private"
     SetRegView 32
 
 	# Initilize variables holding paths and names
@@ -464,12 +464,13 @@ Function .onInstSuccess
 			AccessControl::GrantOnFile $DesktopClientShortcutPath "($PermissionsGroup)" "FullAccess"
     ${EndIf}
 
-    ${If} $RegisterProtocol == 1
+    ; MAJOR RP: do not take over the mtasa:// protocol from stock MTA
+    ${If} 0 == 1
         ; Add the protocol handler
         WriteRegStr HKCR "mtasa" "" "URL:MTA San Andreas Protocol"
         WriteRegStr HKCR "mtasa" "URL Protocol" ""
-        WriteRegStr HKCR "mtasa\DefaultIcon" "" "$INSTDIR\Multi Theft Auto.exe"
-        WriteRegStr HKCR "mtasa\shell\open\command" "" '"$INSTDIR\Multi Theft Auto.exe"%1'
+        WriteRegStr HKCR "mtasa\DefaultIcon" "" "$INSTDIR\Launcher.exe"
+        WriteRegStr HKCR "mtasa\shell\open\command" "" '"$INSTDIR\Launcher.exe"%1'
     ${EndIf}
 
     ;UAC::Unload ;Must call unload!
@@ -487,7 +488,7 @@ Name "${PRODUCT_NAME_NO_VER} ${PRODUCT_VERSION}"
 OutFile "${INSTALL_OUTPUT}"
 
 ;InstallDir "$PROGRAMfiles San Andreas"
-InstallDirRegKey HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location"
+InstallDirRegKey HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location"
 ShowInstDetails show
 ShowUnInstDetails show
 
@@ -563,12 +564,12 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
         ${EndIf}
         #############################################################
 
-        WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\Common" "GTA:SA Path" $GTA_DIR
-        WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location" $INSTDIR
+        WriteRegStr HKLM "SOFTWARE\MAJOR RP All\Common" "GTA:SA Path" $GTA_DIR
+        WriteRegStr HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location" $INSTDIR
 
         # Create fixed path data directories
-        CreateDirectory "$APPDATA\MTA San Andreas All\Common"
-        CreateDirectory "$APPDATA\MTA San Andreas All\${0.0}"
+        CreateDirectory "$APPDATA\MAJOR RP All\Common"
+        CreateDirectory "$APPDATA\MAJOR RP All\${0.0}"
 
         # Ensure install dir exists so the permissions can be set
         SetOutPath "$INSTDIR\MTA"
@@ -580,7 +581,7 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
 
         #############################################################
         # Make the directory "$INSTDIR" read write accessible by all users
-        # Make the directory "$APPDATA\MTA San Andreas All" read write accessible by all users
+        # Make the directory "$APPDATA\MAJOR RP All" read write accessible by all users
         # Make the directory "$GTA_DIR" read write accessible by all users
 
         ${If} ${AtLeastWinVista}
@@ -619,8 +620,8 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
                 FastPerms::FullAccessPlox "$INSTDIR\server" "($PermissionsGroup)"
                 FastPerms::FullAccessPlox "$INSTDIR\skins" "($PermissionsGroup)"
             ${EndIf}
-            ${LogText} "FullAccess $APPDATA\MTA San Andreas All"
-            FastPerms::FullAccessPlox "$APPDATA\MTA San Andreas All" "($PermissionsGroup)"
+            ${LogText} "FullAccess $APPDATA\MAJOR RP All"
+            FastPerms::FullAccessPlox "$APPDATA\MAJOR RP All" "($PermissionsGroup)"
 
             # Remove MTA virtual store
             StrCpy $0 $INSTDIR
@@ -662,7 +663,7 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
         SetOverwrite on
 
         # Make some keys in HKLM read write accessible by all users
-        AccessControl::GrantOnRegKey HKLM "SOFTWARE\Multi Theft Auto: San Andreas All" "($PermissionsGroup)" "FullAccess"
+        AccessControl::GrantOnRegKey HKLM "SOFTWARE\MAJOR RP All" "($PermissionsGroup)" "FullAccess"
 
         SetOutPath "$INSTDIR\MTA"
         File "${FILES_ROOT}\mta\cgui.dll"
@@ -743,7 +744,7 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
 
         ${If} "$(LANGUAGE_CODE)" != ""
             # Write our language to registry
-            WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}\Settings\general" "locale" "$(LANGUAGE_CODE)"
+            WriteRegStr HKLM "SOFTWARE\MAJOR RP All\${0.0}\Settings\general" "locale" "$(LANGUAGE_CODE)"
         ${EndIf}
 
         !ifndef LIGHTBUILD
@@ -768,41 +769,16 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
             SetOutPath "$INSTDIR\MTA\config"
             File "${FILES_ROOT}\mta\config\chatboxpresets.xml"
 
-            SetOutPath "$INSTDIR\skins\Classic"
-            File "${FILES_ROOT}\skins\Classic\CGUI.is.xml"
-            File "${FILES_ROOT}\skins\Classic\CGUI.lnf.xml"
-            File "${FILES_ROOT}\skins\Classic\CGUI.png"
-            File "${FILES_ROOT}\skins\Classic\CGUI.xml"
+            SetOutPath "$INSTDIR\skins\MAJOR RP"
+            File "${FILES_ROOT}\skins\MAJOR RP\CGUI.is.xml"
+            File "${FILES_ROOT}\skins\MAJOR RP\CGUI.lnf.xml"
+            File "${FILES_ROOT}\skins\MAJOR RP\CGUI.png"
+            File "${FILES_ROOT}\skins\MAJOR RP\CGUI.xml"
 
-            SetOutPath "$INSTDIR\skins\Default"
-            File "${FILES_ROOT}\skins\Default\CGUI.is.xml"
-            File "${FILES_ROOT}\skins\Default\CGUI.lnf.xml"
-            File "${FILES_ROOT}\skins\Default\CGUI.png"
-            File "${FILES_ROOT}\skins\Default\CGUI.xml"
 
-            SetOutPath "$INSTDIR\skins\Lighter black"
-            File "${FILES_ROOT}\skins\Lighter black\CGUI.is.xml"
-            File "${FILES_ROOT}\skins\Lighter black\CGUI.lnf.xml"
-            File "${FILES_ROOT}\skins\Lighter black\CGUI.png"
-            File "${FILES_ROOT}\skins\Lighter black\CGUI.xml"
 
-            SetOutPath "$INSTDIR\skins\Default 2023"
-            File "${FILES_ROOT}\skins\Default 2023\CGUI.is.xml"
-            File "${FILES_ROOT}\skins\Default 2023\CGUI.lnf.xml"
-            File "${FILES_ROOT}\skins\Default 2023\CGUI.png"
-            File "${FILES_ROOT}\skins\Default 2023\CGUI.xml"
 
-            SetOutPath "$INSTDIR\skins\GWEN Blue"
-            File "${FILES_ROOT}\skins\GWEN Blue\CGUI.is.xml"
-            File "${FILES_ROOT}\skins\GWEN Blue\CGUI.lnf.xml"
-            File "${FILES_ROOT}\skins\GWEN Blue\CGUI.png"
-            File "${FILES_ROOT}\skins\GWEN Blue\CGUI.xml"
 
-            SetOutPath "$INSTDIR\skins\GWEN Orange"
-            File "${FILES_ROOT}\skins\GWEN Orange\CGUI.is.xml"
-            File "${FILES_ROOT}\skins\GWEN Orange\CGUI.lnf.xml"
-            File "${FILES_ROOT}\skins\GWEN Orange\CGUI.png"
-            File "${FILES_ROOT}\skins\GWEN Orange\CGUI.xml"
 
             SetOutPath "$INSTDIR\MTA\cgui"
             File "${FILES_ROOT}\mta\cgui\Falagard.xsd"
@@ -814,6 +790,9 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
             File "${FILES_ROOT}\mta\cgui\sagothic.ttf"
             File "${FILES_ROOT}\mta\cgui\saheader.ttf"
             File "${FILES_ROOT}\mta\cgui\sans.ttf"
+            File "${FILES_ROOT}\mta\cgui\majorrp-body.otf"
+            File "${FILES_ROOT}\mta\cgui\majorrp-body-bold.otf"
+            File "${FILES_ROOT}\mta\cgui\majorrp-title.ttf"
             File "${FILES_ROOT}\mta\cgui\unifont.ttf"
 
             SetOutPath "$INSTDIR\MTA\cgui\images"
@@ -836,19 +815,19 @@ SectionGroup /e "$(INST_SEC_CLIENT)" SECGCLIENT
         File /r "${FILES_ROOT}\mta\locale\*.pot"
 
         SetOutPath "$INSTDIR"
-        File "${FILES_ROOT}\Multi Theft Auto.exe"
+        File "${FILES_ROOT}\Launcher.exe"
 
         !ifdef MTA_MAETRO
             File "${FILES_ROOT}\maetro32.dll"
         !endif
 
         # Ensure exe file can be updated without admin
-        AccessControl::GrantOnFile "$INSTDIR\Multi Theft Auto.exe" "($PermissionsGroup)" "FullAccess"
+        AccessControl::GrantOnFile "$INSTDIR\Launcher.exe" "($PermissionsGroup)" "FullAccess"
 
         ${If} $AddToGameExplorer == 1
             ${GameExplorer_UpdateGame} ${GUID}
             ${If} ${Errors}
-                ${GameExplorer_AddGame} all "$INSTDIR\Multi Theft Auto.exe" "$INSTDIR" "$INSTDIR\Multi Theft Auto.exe" ${GUID}
+                ${GameExplorer_AddGame} all "$INSTDIR\Launcher.exe" "$INSTDIR" "$INSTDIR\Launcher.exe" ${GUID}
                 CreateDirectory $APPDATA\Microsoft\Windows\GameExplorer\${GUID}\SupportTasks\0
                 CreateShortcut "$APPDATA\Microsoft\Windows\GameExplorer\$0\SupportTasks\0\Client Manual.lnk" \ "https://wiki.multitheftauto.com/wiki/Client_Manual"
             ${EndIf}
@@ -1071,11 +1050,11 @@ LangString INST_SEC_DEVELOPER ${LANG_ENGLISH}   "Development"
 Section -Post
     ${LogText} "+Section begin - -Post"
     WriteUninstaller "$INSTDIR\Uninstall.exe"
-    ;WriteRegStr HKLM "${PRODUCT_DIR_REGKEY}" "" "$INSTDIR\Multi Theft Auto.exe"
+    ;WriteRegStr HKLM "${PRODUCT_DIR_REGKEY}" "" "$INSTDIR\Launcher.exe"
 
     WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayName" "$(^Name)"
     WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString" "$INSTDIR\Uninstall.exe"
-    WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\Multi Theft Auto.exe"
+    WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\Launcher.exe"
     WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion" "${PRODUCT_VERSION}"
     WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "URLInfoAbout" "${PRODUCT_WEB_SITE}"
     WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "Publisher" "${PRODUCT_PUBLISHER}"
@@ -1137,8 +1116,8 @@ Section Uninstall
         Delete "$INSTDIR\server\x64\*.dll"
         RmDir "$INSTDIR\server\x64"
 
-        Delete "$INSTDIR\Multi Theft Auto.exe"
-        Delete "$INSTDIR\Multi Theft Auto.exe.dat"
+        Delete "$INSTDIR\Launcher.exe"
+        Delete "$INSTDIR\Launcher.exe.dat"
         Delete "$INSTDIR\Uninstall.exe"
 
         !ifdef MTA_MAETRO
@@ -1158,20 +1137,20 @@ Section Uninstall
         Delete "$INSTDIR\MTA\*.dat"
         Delete "$INSTDIR\MTA\*.bin"
 
-        RmDir /r "$APPDATA\MTA San Andreas All\${0.0}"
-        ; Delete "$APPDATA\MTA San Andreas All" if "Common" is the only directory in it.
-        ${RmDirWithSingleChildDir} "$APPDATA\MTA San Andreas All" "Common"
+        RmDir /r "$APPDATA\MAJOR RP All\${0.0}"
+        ; Delete "$APPDATA\MAJOR RP All" if "Common" is the only directory in it.
+        ${RmDirWithSingleChildDir} "$APPDATA\MAJOR RP All" "Common"
 
         DeleteRegKey ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}"
         DeleteRegKey HKLM "${PRODUCT_DIR_REGKEY}"
         DeleteRegKey HKLM "SOFTWARE\Multi Theft Auto: San Andreas ${0.0}"
         DeleteRegKey HKCU "SOFTWARE\Multi Theft Auto: San Andreas ${0.0}"
-        DeleteRegKey HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}"
-        ; Delete "SOFTWARE\Multi Theft Auto: San Andreas All" if "Common" is the only one left.
-        ${RemoveRegistryGroupWithSingleKey} HKLM "SOFTWARE\Multi Theft Auto: San Andreas All" "Common"
+        DeleteRegKey HKLM "SOFTWARE\MAJOR RP All\${0.0}"
+        ; Delete "SOFTWARE\MAJOR RP All" if "Common" is the only one left.
+        ${RemoveRegistryGroupWithSingleKey} HKLM "SOFTWARE\MAJOR RP All" "Common"
 
         ReadRegStr $0 HKLM "Software\Classes\mtasa\DefaultIcon" ""
-        ${If} $0 == "$INSTDIR\Multi Theft Auto.exe"
+        ${If} $0 == "$INSTDIR\Launcher.exe"
             DeleteRegKey HKCR "mtasa"
         ${EndIf}
 
@@ -1179,11 +1158,11 @@ Section Uninstall
         DeleteRegValue HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\gta_sa.exe" "MaxLoaderThreads"
         DeleteRegKey /ifempty HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\gta_sa.exe"
 
-        # Remove WER LocalDumps configuration for gta_sa.exe and Multi Theft Auto.exe
+        # Remove WER LocalDumps configuration for gta_sa.exe and Launcher.exe
         # WER config is in 64-bit registry (not WOW6432Node), so use SetRegView 64
         SetRegView 64
         DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\gta_sa.exe"
-        DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Multi Theft Auto.exe"
+        DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Launcher.exe"
         SetRegView 32
 
         ${GameExplorer_RemoveGame} ${GUID}
@@ -1200,14 +1179,14 @@ Section Uninstall
 
         RmDir "$INSTDIR" ; fix for #3898
 
-        DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\Multi Theft Auto.exe.FriendlyAppName"
-        DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\Multi Theft Auto.exe.ApplicationCompany"
+        DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\Launcher.exe.FriendlyAppName"
+        DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\Launcher.exe.ApplicationCompany"
         DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\MTA\wow64_helper.exe.FriendlyAppName"
         DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\MTA\wow64_helper.exe.ApplicationCompany"
         DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\server\MTA Server64.exe.FriendlyAppName"
         DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\server\MTA Server64.exe.ApplicationCompany"
-        DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$APPDATA\MTA San Andreas All\${0.0}\GTA San Andreas\gta_sa.exe.FriendlyAppName"
-        DeleteRegValue HKCU "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store" "$INSTDIR\Multi Theft Auto.exe"
+        DeleteRegValue HKCR "Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$APPDATA\MAJOR RP All\${0.0}\GTA San Andreas\gta_sa.exe.FriendlyAppName"
+        DeleteRegValue HKCU "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store" "$INSTDIR\Launcher.exe"
         DeleteRegValue HKCU "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store" "$INSTDIR\server\MTA Server64.exe"
         DeleteRegValue HKCU "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store" "$INSTDIR\Uninstall.exe"
 
@@ -1218,7 +1197,7 @@ Section Uninstall
         EnumRegValue $8 HKCU Software\Microsoft\Windows\CurrentVersion\UFH\SHC $7
         IfErrors done
 
-        ${ReadRegStrMultiSz} ${HKEY_CURRENT_USER} "Software\Microsoft\Windows\CurrentVersion\UFH\SHC" $8 "$INSTDIR\Multi Theft Auto.exe" $9
+        ${ReadRegStrMultiSz} ${HKEY_CURRENT_USER} "Software\Microsoft\Windows\CurrentVersion\UFH\SHC" $8 "$INSTDIR\Launcher.exe" $9
         ${If} $9 != ""
             DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\UFH\SHC" $8
             Goto loop
@@ -1240,10 +1219,10 @@ Section Uninstall
         IntOp $7 $7 + 1
         Goto loop
     done:
-        SimpleFC::RemoveApplication "$INSTDIR\Multi Theft Auto.exe"
+        SimpleFC::RemoveApplication "$INSTDIR\Launcher.exe"
         SimpleFC::RemoveApplication "$INSTDIR\server\MTA Server64.exe"
         SimpleFC::RemoveApplication "$INSTDIR\Uninstall.exe"
-        SimpleFC::RemoveApplication "$APPDATA\MTA San Andreas All\${0.0}\GTA San Andreas\gta_sa.exe"
+        SimpleFC::RemoveApplication "$APPDATA\MAJOR RP All\${0.0}\GTA San Andreas\gta_sa.exe"
 
         SetAutoClose true
 SectionEnd
@@ -1762,8 +1741,8 @@ Function RemoveVirtualStore
         ${LogText} "No VirtualStore detected at $3"
     ${EndIf}
 
-    ; Also remove VirtualStore\ProgramData\MTA San Andreas All
-    StrCpy $3 "$LOCALAPPDATA\VirtualStore\ProgramData\MTA San Andreas All"
+    ; Also remove VirtualStore\ProgramData\MAJOR RP All
+    StrCpy $3 "$LOCALAPPDATA\VirtualStore\ProgramData\MAJOR RP All"
     ${If} ${FileExists} $3
         ${LogText} "Removing $3"
         RmDir /r "$3"
@@ -2167,7 +2146,7 @@ Function CustomDirectoryPageDirRequestChange
 FunctionEnd
 
 Function CustomDirectoryPageSetDefaultButtonClick
-    StrCpy $INSTDIR "$PROGRAMFILES\MTA San Andreas ${0.0}"
+    StrCpy $INSTDIR "$PROGRAMFILES\MAJOR RP"
     ${NSD_SetText} $DirRequest $INSTDIR
     Call CustomDirectoryPageSetUpgradeMessage
 FunctionEnd
@@ -2386,7 +2365,7 @@ Function DoServiceInstall
         GetDLLVersion "$INSTDIR\mta\loader.dll" $R0 $R1
         IntOp $R5 $R1 & 0x0000FFFF ; $R5 now contains build
         ${If} $R5 > 4909
-            Exec '"$INSTDIR\Multi Theft Auto.exe" /nolaunch /kdinstall'
+            Exec '"$INSTDIR\Launcher.exe" /nolaunch /kdinstall'
             StrCpy $ServiceModified 1
         ${EndIf}
     ${EndIf}
@@ -2398,7 +2377,7 @@ Function un.DoServiceUninstall
         GetDLLVersion "$INSTDIR\mta\loader.dll" $R0 $R1
         IntOp $R5 $R1 & 0x0000FFFF ; $R5 now contains build
         ${If} $R5 > 4909
-            Exec '"$INSTDIR\Multi Theft Auto.exe" /nolaunch /kduninstall'
+            Exec '"$INSTDIR\Launcher.exe" /nolaunch /kduninstall'
             StrCpy $ServiceModified 2
         ${EndIf}
     ${EndIf}
@@ -2582,7 +2561,7 @@ FunctionEnd
 ; Out $NetMsgURL = URL
 Function NetComposeURL
     ${If} $NetMsgURL == ""
-        IfFileExists "$APPDATA\MTA San Andreas All" 0 skip
+        IfFileExists "$APPDATA\MAJOR RP All" 0 skip
             StrCpy $NetPrevInfo "$NetPrevInfo&pp=1"
         skip:
         StrCpy $NetPrevInfo "$NetPrevInfo&ver=${0.0.0}"
@@ -2700,7 +2679,7 @@ Function MTAInitFileNamesAndPaths
 	# Obvious fix is to roll 1 update where all shortcuts will be deleted and replaced with a unified names.
 	StrCpy $DesktopClientShortcutPath "$DESKTOP\$ClientShortcutName ${0.0}.lnk"
 	# Exe names
-	StrCpy $ClientExeName "Multi Theft Auto.exe"
+	StrCpy $ClientExeName "Launcher.exe"
 	StrCpy $ServerExeName "MTA Server64.exe"
 	StrCpy $UninstallExeName "Uninstall.exe"
 	# Exe paths

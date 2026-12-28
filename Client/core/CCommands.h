@@ -40,7 +40,12 @@ public:
     std::list<COMMANDENTRY*>::iterator IterBegin() { return m_CommandList.begin(); }
     std::list<COMMANDENTRY*>::iterator IterEnd() { return m_CommandList.end(); }
 
+    void ExecuteNextFrame(const char* szCommand, const char* szParameters);  // MAJOR RP
+    void ProcessNextFrameCommand();                                          // MAJOR RP: called by CCore each frame
+
 private:
+    std::string m_strNextFrameCommand;  // MAJOR RP
+    std::string m_strNextFrameArgs;
     void ExecuteHandler(PFNCOMMAND pfnHandler, const char* szParameters);
 
     std::list<COMMANDENTRY*> m_CommandList;

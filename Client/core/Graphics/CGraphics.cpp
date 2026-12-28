@@ -11,6 +11,7 @@
 
 #include "StdInc.h"
 #include <game/CSettings.h>
+#include "majorrp_config.h"
 #include <memory>
 #include "DXHook/CProxyDirect3DDevice9.h"
 #include "CTileBatcher.h"
@@ -1500,6 +1501,30 @@ void CGraphics::DrawColorCodedTextLine(float fLeft, float fRight, float fY, SCol
     }
 }
 
+#if MAJORRP_SINGLE_SKIN
+// Portland RP: the GTA fonts (pricedown, bankgothic, diploma, beckett) and unifont are not shipped.
+// Their script names still work and draw with Anton (unifont: Tahoma), so old scripts keep running.
+static const sFontInfo fontInfos[] = {{"tahoma", 15, FW_NORMAL},
+                                      {"tahomabd", 15, FW_BOLD},
+                                      {"verdana", 15, FW_NORMAL},
+                                      {"arial", 15, FW_NORMAL},
+                                      {"microsoft sans serif", 15, FW_BOLD},
+                                      {"Anton", 30, FW_NORMAL},
+                                      {"Anton", 30, FW_NORMAL},
+                                      {"Anton", 30, FW_NORMAL},
+                                      {"Anton", 30, FW_NORMAL},
+                                      {"tahoma", 14, FW_NORMAL},
+                                      {"Anton", 30, FW_NORMAL},
+                                      {"SignPainter", 30, FW_NORMAL},
+                                      {"AngryBirds", 30, FW_NORMAL},
+                                      {"Inter Light", 15, FW_NORMAL},
+                                      // Renamed copies of Roboto ("PRP Roboto"): a font registered as plain "Roboto" clashed with
+                                      // the Roboto files that server resources load with dxCreateFont (garbled text, 2026-12-03)
+                                      {"PRP Roboto", 15, FW_NORMAL},
+                                      {"PRP Roboto Medium", 15, FW_NORMAL},
+                                      {"PRP Roboto", 15, FW_BOLD}};
+static_assert(sizeof(fontInfos) / sizeof(fontInfos[0]) == NUM_FONTS, "fontInfos needs one entry per eFontType");
+#else
 static const sFontInfo fontInfos[] = {{"tahoma", 15, FW_NORMAL},
                                       {"tahomabd", 15, FW_BOLD},
                                       {"verdana", 15, FW_NORMAL},
@@ -1510,17 +1535,28 @@ static const sFontInfo fontInfos[] = {{"tahoma", 15, FW_NORMAL},
                                       {"diploma", 30, FW_NORMAL},
                                       {"beckett", 30, FW_NORMAL},
                                       {"unifont", 14, FW_NORMAL}};
+#endif
 
 bool CGraphics::LoadStandardDXFonts()
 {
     // Add our custom font resources
     if (m_FontResourceNames.empty())
     {
+#if MAJORRP_SINGLE_SKIN
+        m_FontResourceNames.push_back("fonts\\Anton.ttf");
+        m_FontResourceNames.push_back("fonts\\SignPainter-HouseScript.ttf");
+        m_FontResourceNames.push_back("fonts\\AngryBirds-Reguler.ttf");
+        m_FontResourceNames.push_back("fonts\\Inter-Light.otf");
+        m_FontResourceNames.push_back("fonts\\PRP-Roboto-Regular.ttf");
+        m_FontResourceNames.push_back("fonts\\PRP-Roboto-Medium.ttf");
+        m_FontResourceNames.push_back("fonts\\PRP-Roboto-Bold.ttf");
+#else
         m_FontResourceNames.push_back("pricedown.ttf");
         m_FontResourceNames.push_back("sabankgothic.ttf");
         m_FontResourceNames.push_back("saheader.ttf");
         m_FontResourceNames.push_back("sagothic.ttf");
         m_FontResourceNames.push_back("unifont.ttf");
+#endif
     }
 
     for (uint i = 0; i < m_FontResourceNames.size(); i++)
@@ -1531,10 +1567,13 @@ bool CGraphics::LoadStandardDXFonts()
             SString strFileMd5 = GenerateHashHexStringFromFile(EHashFunctionType::MD5, strPathFilename);
             uint    uiFileSize = (uint)FileSize(strPathFilename);
             AddReportLog(9442, SString("Problem with AddFontResourceEx [MD5:%s Size:%d] %s ", *strFileMd5, uiFileSize, *strPathFilename));
+#if !MAJORRP_SINGLE_SKIN
+            // Portland RP: a missing font only falls back to a Windows font, the game still starts
             if (!FileExists(strPathFilename))
             {
                 BrowseToSolution("mta-datafiles-missing", EXIT_GAME_FIRST | ASK_GO_ONLINE, "Error loading MTA font " + m_FontResourceNames[i]);
             }
+#endif
         }
     }
 
@@ -2553,6 +2592,10 @@ void CGraphics::SetProgressMessage(const SString& strMessage)
 ////////////////////////////////////////////////////////////////
 void CGraphics::DrawProgressMessage(bool bPreserveBackbuffer)
 {
+    // MAJOR RP: never draw MTA's grey loading spinner with the % (it showed under our own download box)
+    if (MAJORRP_HIDE_PROGRESS_SPINNER)
+        return;
+
     // Check d3d device is usable for at least 1 second and 4 calls
     if (IsIconic(g_pCore->GetHookedWindow()) || m_pDevice->TestCooperativeLevel() != D3D_OK)
     {

@@ -39,6 +39,9 @@
 #include <game/CVehicleAudioSettingsManager.h>
 #include <windowsx.h>
 #include "CServerInfo.h"
+#include "majorrp_config.h"
+void MajorRpGuardPulse();
+void MajorRpGuardReset();
 #include "CClientPed.h"
 
 SString StringZeroPadout(const SString& strInput, uint uiPadoutSize)
@@ -422,6 +425,7 @@ CClientGame::CClientGame(bool bLocalPlay) : m_ServerInfo(new CServerInfo())
 
 CClientGame::~CClientGame()
 {
+    MajorRpGuardReset();  // MAJOR RP: fresh reports for the next server
     m_bBeingDeleted = true;
     // Remove active projectile references to local player
     if (auto pLocalPlayer = g_pClientGame->GetLocalPlayer())
@@ -681,7 +685,9 @@ bool CClientGame::StartGame(const char* szNick, const char* szPassword, eServerT
             g_pCore->GetConsole()->SetVisible(false);
 
         // Display the status box
+#if !MAJORRP_PLAY_CONNECTING_STATE  // MAJOR RP: the PLAY button shows this state instead
         g_pCore->ShowMessageBox(_("CONNECTING"), _("Entering the game ..."), MB_ICON_INFO);
+#endif
 
         // Send the initial data to the server
         NetBitStreamInterface* pBitStream = g_pNet->AllocateNetBitStream();
@@ -1357,6 +1363,9 @@ void CClientGame::DoPulses()
     }
     else if (m_Status == CClientGame::STATUS_JOINED)
     {
+        // MAJOR RP: report injected DLLs / cheat tools to the server's anticheat resource
+        MajorRpGuardPulse();
+
         // Pulse DownloadFiles if we're transferring stuff
         GetResourceFileDownloadManager()->DoPulse();
         DownloadSingularResourceFiles();
@@ -1377,6 +1386,9 @@ void CClientGame::DoPulses()
 
             // Save default streamer buffer size in IMG manager
             m_pManager->GetIMGManager()->InitDefaultBufferSize();
+
+            // MAJOR RP: models shipped with the client replace GTA models without a download
+            MajorRpLoadBuiltInModels();
         }
 
         unsigned char ucError = g_pNet->GetConnectionError();
@@ -5139,6 +5151,11 @@ bool CClientGame::StaticProcessMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 
 bool CClientGame::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    // Portland RP: the F11 map uses the mouse (legend, zoom, drag) before scripts get the click
+    if (m_pPlayerMap && m_pPlayerMap->ProcessMessage(uMsg, wParam, lParam))
+        return true;
+#endif
     if (ProcessMessageForCursorEvents(hwnd, uMsg, wParam, lParam))
     {
         return true;
@@ -7381,4 +7398,192 @@ std::uint8_t CClientGame::TryGetCurrentWeapon(CClientPlayer* player)
 
     eWeaponType weaponType = player->GetCurrentWeaponType();
     return (weaponType != WEAPONTYPE_INVALID) ? static_cast<std::uint8_t>(weaponType) : WEAPONTYPE_UNARMED;
+}
+
+//////////////////////////////////////////////////////////////////
+//
+// MAJOR RP: built-in replacement models
+//
+// Models ship with the client inside MTA/models/models.mrp, an AES-256 encrypted pack made at
+// build time (utils/majorrp_pack_models.py) with a key that exists only in this build's binary.
+// That keeps the .dff/.txd/.col files out of reach of normal players and model rippers, and the
+// models need no download or replaceModel script. The pack holds "models.txt" (lines
+// "<model id> <name>") plus the files; <name>.dff is required, <name>.txd and <name>.col are
+// used when present. Same order as the usual replaceModel helper: textures, collision, model.
+//
+//////////////////////////////////////////////////////////////////
+#if __has_include("majorrp_models_key.h")
+    #include "majorrp_models_key.h"
+#else
+    #define MAJORRP_MODELS_HAVE_KEY 0
+#endif
+#include <bcrypt.h>
+#pragma comment(lib, "bcrypt.lib")
+
+// Writes why loading stopped to the F8 console (and console.log) so problems can be found
+static void MajorRpModelLog(const char* szText)
+{
+    g_pCore->GetConsole()->Printf("[MAJOR RP] Built-in models: %s", szText);
+    AddReportLog(9851, SString("MAJOR RP built-in models: %s", szText));
+}
+
+static bool MajorRpDecryptPack(const SString& strFile, std::map<SString, SString>& outFiles)
+{
+#if MAJORRP_MODELS_HAVE_KEY
+    SString strData;
+    if (!FileLoad(strFile, strData))
+    {
+        MajorRpModelLog(SString("pack not found (%s)", *strFile));
+        return false;
+    }
+    if (strData.length() < 5 + 16 + 16 || strData.substr(0, 5) != "MRPK1")
+    {
+        MajorRpModelLog("pack is damaged");
+        return false;
+    }
+
+    unsigned char key[32];
+    for (int i = 0; i < 32; i++)
+        key[i] = g_MajorRpModelsKeyA[i] ^ g_MajorRpModelsKeyB[i];
+    unsigned char iv[16];
+    memcpy(iv, strData.data() + 5, 16);
+
+    BCRYPT_ALG_HANDLE          hAlg = nullptr;
+    BCRYPT_KEY_HANDLE          hKey = nullptr;
+    std::vector<unsigned char> plain(strData.length());
+    ULONG                      ulPlain = 0;
+    bool                       bOk = BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_AES_ALGORITHM, nullptr, 0) == 0 &&
+               BCryptSetProperty(hAlg, BCRYPT_CHAINING_MODE, (PUCHAR)BCRYPT_CHAIN_MODE_CBC, sizeof(BCRYPT_CHAIN_MODE_CBC), 0) == 0 &&
+               BCryptGenerateSymmetricKey(hAlg, &hKey, nullptr, 0, key, sizeof(key), 0) == 0 &&
+               BCryptDecrypt(hKey, (PUCHAR)strData.data() + 21, (ULONG)(strData.length() - 21), nullptr, iv, sizeof(iv), plain.data(), (ULONG)plain.size(),
+                             &ulPlain, BCRYPT_BLOCK_PADDING) == 0;
+    if (hKey)
+        BCryptDestroyKey(hKey);
+    if (hAlg)
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+    SecureZeroMemory(key, sizeof(key));
+    if (!bOk)
+    {
+        MajorRpModelLog("could not unlock the pack (it belongs to a different build; copy MTA\\models from the same download)");
+        return false;
+    }
+
+    // Entries: [u32 name length][name][u32 data length][data] ...
+    size_t pos = 0;
+    while (pos + 4 <= ulPlain)
+    {
+        uint32_t uiNameLen = *reinterpret_cast<const uint32_t*>(&plain[pos]);
+        pos += 4;
+        if (pos + uiNameLen + 4 > ulPlain)
+        {
+            MajorRpModelLog("pack contents are damaged");
+            return false;
+        }
+        // std::string(ptr, len): SString(const char*, ...) would treat the bytes as a printf format
+        SString strName = std::string(reinterpret_cast<const char*>(&plain[pos]), uiNameLen);
+        pos += uiNameLen;
+        uint32_t uiDataLen = *reinterpret_cast<const uint32_t*>(&plain[pos]);
+        pos += 4;
+        if (pos + uiDataLen > ulPlain)
+        {
+            MajorRpModelLog("pack contents are damaged");
+            return false;
+        }
+        outFiles[strName.ToLower()] = std::string(reinterpret_cast<const char*>(&plain[pos]), uiDataLen);
+        pos += uiDataLen;
+    }
+    SecureZeroMemory(plain.data(), plain.size());
+    MajorRpModelLog(SString("pack unlocked, %u files", (uint)outFiles.size()));
+    return true;
+#else
+    MajorRpModelLog("this build has no model key (built without the MAJORRP_MODELS_PRIVATE_KEY secret)");
+    return false;
+#endif
+}
+
+void CClientGame::MajorRpLoadBuiltInModels()
+{
+    std::map<SString, SString> files;
+    MajorRpModelLog("loading");
+    if (!MajorRpDecryptPack(CalcMTASAPath(PathJoin("MTA", "models", "models.mrp")), files))
+        return;
+
+    std::vector<SString> lines;
+    files["models.txt"].Replace("\r", "").Split("\n", lines);
+    for (SString strLine : lines)
+    {
+        strLine = strLine.Replace("\t", " ").TrimStart(" ").TrimEnd(" ");
+        if (strLine.empty() || strLine[0] == '#')
+            continue;
+
+        SString strId, strName;
+        if (!strLine.Split(" ", &strId, &strName))
+            continue;
+        strName = strName.TrimStart(" ").ToLower();
+        const int iModel = atoi(strId);
+        if (iModel <= 0 || strName.empty())
+            continue;
+        const unsigned short usModel = static_cast<unsigned short>(iModel);
+        bool                 bOk = true;
+        SString              strWhy;
+
+        auto itTxd = files.find(strName + ".txd");
+        if (itTxd != files.end())
+        {
+            CClientTXD* pTXD = new CClientTXD(m_pManager, INVALID_ELEMENT_ID);
+            if (!pTXD->Load(true, itTxd->second, true))
+                strWhy += " txd-load";
+            else if (!pTXD->Import(usModel))
+                strWhy += " txd-import";
+            if (strWhy.empty())
+                pTXD->SetParent(m_pRootEntity);
+            else
+            {
+                delete pTXD;
+                bOk = false;
+            }
+        }
+
+        auto itCol = files.find(strName + ".col");
+        if (itCol != files.end() && CClientColModelManager::IsReplacableModel(usModel))
+        {
+            CClientColModel* pCol = new CClientColModel(m_pManager, INVALID_ELEMENT_ID);
+            const size_t     uiBefore = strWhy.length();
+            if (!pCol->Load(true, itCol->second))
+                strWhy += " col-load";
+            else if (!pCol->Replace(usModel))
+                strWhy += " col-replace";
+            if (strWhy.length() == uiBefore)
+                pCol->SetParent(m_pRootEntity);
+            else
+            {
+                delete pCol;
+                bOk = false;
+            }
+        }
+
+        auto        itDff = files.find(strName + ".dff");
+        CClientDFF* pDFF = new CClientDFF(m_pManager, INVALID_ELEMENT_ID);
+        if (itDff != files.end() && pDFF->Load(true, itDff->second))
+        {
+            m_pManager->GetDFFManager()->RestoreModel(usModel);
+            if (pDFF->ReplaceModel(usModel, false))
+                pDFF->SetParent(m_pRootEntity);
+            else
+            {
+                delete pDFF;
+                bOk = false;
+                strWhy += " dff-replace";
+            }
+        }
+        else
+        {
+            delete pDFF;
+            bOk = false;
+            strWhy += itDff == files.end() ? " dff-missing" : " dff-load";
+        }
+
+        AddReportLog(9850, SString("MAJOR RP built-in model %u: %s", usModel, bOk ? "ok" : "failed"));
+        MajorRpModelLog(SString("model %u %s%s", usModel, bOk ? "loaded" : "failed:", *strWhy));
+    }
 }

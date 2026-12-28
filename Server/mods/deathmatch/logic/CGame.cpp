@@ -11,6 +11,7 @@
 
 #include "StdInc.h"
 #include "CGame.h"
+#include "majorrp_config.h"
 
 #ifdef WIN32
     #include <ws2tcpip.h>
@@ -630,7 +631,11 @@ bool CGame::Start(int iArgumentCount, char* szArguments[])
                                         m_pVehicleManager, m_pTeamManager, m_pPedManager, m_pColManager, m_pWaterManager, m_pClock, m_pGroups, &m_Events,
                                         m_pScriptDebugging, &m_ElementDeleter);
         m_pACLManager = new CAccessControlListManager;
+#if MAJORRP_SERVER_NO_HQCOMMS
+        m_pHqComms = nullptr;  // Portland RP: never contact MTA's update server (HQ comms)
+#else
         m_pHqComms = new CHqComms;
+#endif
 
         m_pRegisteredCommands = new CRegisteredCommands(m_pACLManager);
         m_pLuaManager = new CLuaManager(m_pObjectManager, m_pPlayerManager, m_pVehicleManager, m_pBlipManager, m_pRadarAreaManager, m_pRegisteredCommands,
@@ -818,7 +823,7 @@ bool CGame::Start(int iArgumentCount, char* szArguments[])
     // Show the server header
     CLogger::LogPrintfNoStamp(
         "==================================================================\n"
-        "= Multi Theft Auto: San Andreas v%s\n"
+        "= " MAJORRP_PRODUCT_NAME " Server (based on MTA:SA v%s)\n"
         "==================================================================\n"
         "= Server name      : %s\n"
         "= Server IP address: %s\n"

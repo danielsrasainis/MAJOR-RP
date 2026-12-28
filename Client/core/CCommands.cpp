@@ -268,6 +268,25 @@ void CCommands::DeleteAll()
     CCore::GetSingleton().RegisterCommands();
 }
 
+// MAJOR RP: chat-system's "/reconnect" (executeConsoleCommand) would unload the Lua script that is still
+// running the call. Remember the command and run it from CCore at the start of the next frame instead.
+void CCommands::ExecuteNextFrame(const char* szCommand, const char* szParameters)
+{
+    m_strNextFrameCommand = szCommand ? szCommand : "";
+    m_strNextFrameArgs = szParameters ? szParameters : "";
+}
+
+void CCommands::ProcessNextFrameCommand()
+{
+    if (m_strNextFrameCommand.empty())
+        return;
+    const std::string strCommand = m_strNextFrameCommand;
+    const std::string strArgs = m_strNextFrameArgs;
+    m_strNextFrameCommand.clear();
+    m_strNextFrameArgs.clear();
+    Execute(strCommand.c_str(), strArgs.c_str(), true, false);
+}
+
 tagCOMMANDENTRY* CCommands::Get(const char* szCommand, bool bCheckIfMod, bool bModCommand)
 {
     // Find the entry we're looking for

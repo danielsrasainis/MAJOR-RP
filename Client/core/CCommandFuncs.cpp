@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 #include <game/CGame.h>
 #include <game/CHud.h>
 
@@ -279,6 +280,25 @@ void CCommandFuncs::ReloadNews(const char* szParameters)
 
 void CCommandFuncs::Reconnect(const char* szParameters)
 {
+#if MAJORRP_NO_DISCONNECT
+    {
+        // Restart the game and join the same server again from a fresh game process
+        std::string  strRHost;
+        unsigned int uiRPort = 0;
+        CVARS_GET("host", strRHost);
+        CVARS_GET("port", uiRPort);
+        if (strRHost.empty() || uiRPort == 0 || uiRPort > 0xFFFF)
+        {
+            CCore::GetSingleton().GetConsole()->Print(_("reconnect: no previous server to connect to"));
+            return;
+        }
+        SString strURI = SString("mtasa://%s:%u", strRHost.c_str(), uiRPort);
+        CCore::GetSingleton().GetConsole()->Print(_("reconnect: restarting the game..."));
+        SetOnQuitCommand("restart", "", strURI);
+        CCore::GetSingleton().Quit();
+        return;
+    }
+#endif
     if (!CCore::GetSingleton().IsNetworkReady())
     {
         CCore::GetSingleton().GetConsole()->Print(_("reconnect: Network is not ready, please wait a moment"));

@@ -791,7 +791,7 @@ int CLuaGUIDefs::GUICreateStaticImage(lua_State* luaVM)
         {
             CResource* pResource = pLuaMain->GetResource();
             SString    strPath;
-            if (CResourceManager::ParseResourcePathInput(path, pResource, &strPath))
+            if (CResourceManager::ParseMajorRpBuiltinPath(path, &strPath) || CResourceManager::ParseResourcePathInput(path, pResource, &strPath))
             {
                 if (FileExists(strPath))
                 {
@@ -2901,6 +2901,16 @@ int CLuaGUIDefs::GUIGridListSetItemText(lua_State* luaVM)
 
     if (!argStream.HasErrors())
     {
+        // Portland RP: name the script that writes to a column that does not exist (before, CEGUI.log only
+        // said "MultiColumnList::setItem - the specified column index is invalid" with no script name)
+        CGUIGridList* pGridList = static_cast<CGUIGridList*>(guiGridlist->GetCGUIElement());
+        if (columnIndex < 1 || columnIndex > pGridList->GetColumnCount())
+        {
+            m_pScriptDebugging->LogWarning(luaVM, SString("guiGridListSetItemText: column %d does not exist (gridlist has %d column(s))",
+                                                          columnIndex, pGridList->GetColumnCount()));
+            lua_pushboolean(luaVM, false);
+            return 1;
+        }
         CStaticFunctionDefinitions::GUIGridListSetItemText(*guiGridlist, rowIndex, columnIndex, text, section, number, true);
         m_pGUIManager->QueueGridListUpdate(guiGridlist);
         lua_pushboolean(luaVM, true);

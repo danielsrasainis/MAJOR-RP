@@ -12,10 +12,13 @@
 #include "StdInc.h"
 #include "discord_rpc.h"
 #include "CDiscordRichPresence.h"
+#include "majorrp_config.h"
 
-constexpr char DEFAULT_APP_ID[] = "468493322583801867";
-constexpr char DEFAULT_APP_ASSET[] = "mta_logo_round";
-constexpr char DEFAULT_APP_ASSET_TEXT[] = "Multi Theft Auto";
+// MAJOR RP: own Discord application (set in majorrp_config.h)
+constexpr char MTA_APP_ID[] = "468493322583801867";
+constexpr char DEFAULT_APP_ID[] = MAJORRP_DISCORD_APP_ID;
+constexpr char DEFAULT_APP_ASSET[] = MAJORRP_DISCORD_ASSET;
+constexpr char DEFAULT_APP_ASSET_TEXT[] = MAJORRP_DISCORD_ASSET_TEXT;
 constexpr char DEFAULT_APP_ASSET_SMALL[] = "";
 constexpr char DEFAULT_APP_ASSET_SMALL_TEXT[] = "";
 
@@ -47,7 +50,7 @@ void CDiscordRichPresence::InitializeDiscord()
 
     Discord_Initialize((m_strDiscordAppCurrentId.empty()) ? DEFAULT_APP_ID : m_strDiscordAppCurrentId.c_str(), &handlers, 1, nullptr);
 
-    m_bDisallowCustomDetails = (m_strDiscordAppCurrentId == DEFAULT_APP_ID) ? true : false;
+    m_bDisallowCustomDetails = (m_strDiscordAppCurrentId == MTA_APP_ID) ? true : false;  // MAJOR RP: only MTA's own app is locked
     m_bConnected = true;
 }
 
@@ -116,6 +119,17 @@ void CDiscordRichPresence::UpdatePresence()
     discordPresence.smallImageKey = m_strDiscordAppAssetSmall.c_str();
     discordPresence.smallImageText = m_strDiscordAppAssetSmallText.c_str();
 
+#if MAJORRP_DISCORD_FIXED_TEXT
+    // MAJOR RP: own texts only; stock MTA states, server names and timers never reach Discord
+    static const time_t majorRpGameStart = time(nullptr);
+    const bool          bMajorRpInGame = CCore::GetSingleton().IsConnected();
+    discordPresence.state = !m_strDiscordAppCustomState.empty() ? m_strDiscordAppCustomState.c_str()
+                            : bMajorRpInGame                    ? MAJORRP_DISCORD_STATE_GAME
+                                                                : MAJORRP_DISCORD_STATE_MENU;
+    discordPresence.details = !m_strDiscordAppCustomDetails.empty() ? m_strDiscordAppCustomDetails.c_str() : MAJORRP_DISCORD_DETAILS;
+    discordPresence.startTimestamp = majorRpGameStart;  // elapsed time since the game was started
+    discordPresence.endTimestamp = 0;
+#else
     discordPresence.state =
         (!m_strDiscordAppCustomState.empty() || !m_bDisallowCustomDetails) ? m_strDiscordAppCustomState.c_str() : m_strDiscordAppState.c_str();
 
@@ -123,6 +137,7 @@ void CDiscordRichPresence::UpdatePresence()
         (!m_strDiscordAppCustomDetails.empty() || !m_bDisallowCustomDetails) ? m_strDiscordAppCustomDetails.c_str() : m_strDiscordAppDetails.c_str();
     discordPresence.startTimestamp = m_uiDiscordAppStart;
     discordPresence.endTimestamp = m_uiDiscordAppEnd;
+#endif
     discordPresence.instance = 0;
 
     DiscordButton buttons[2]{0};
@@ -138,6 +153,16 @@ void CDiscordRichPresence::UpdatePresence()
 
     discordPresence.partySize = (m_bDisallowCustomDetails) ? m_iPlayersCount : m_iPartySize;
     discordPresence.partyMax = (m_bDisallowCustomDetails) ? m_iMaxPlayers : m_iPartyMax;
+#if MAJORRP_DISCORD_FIXED_TEXT
+    // MAJOR RP: online players while in game, nothing in the menu
+    if (!bMajorRpInGame)
+        discordPresence.partySize = discordPresence.partyMax = 0;
+    else if (!discordPresence.partyMax)
+    {
+        discordPresence.partySize = m_iPlayersCount;
+        discordPresence.partyMax = m_iMaxPlayers;
+    }
+#endif
 
     Discord_UpdatePresence(&discordPresence);
     m_bUpdateRichPresence = false;

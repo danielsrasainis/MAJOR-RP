@@ -84,6 +84,12 @@ CResource::CResource(unsigned short usNetID, const char* szResourceName, CClient
     if (!m_strResourcePrivateDirectoryPathOld.empty())
         m_strResourcePrivateDirectoryPathOld = PathJoin(m_strResourcePrivateDirectoryPathOld, m_strResourceName);
 
+    // MAJOR RP: on our server the "previous version" private folder is the same folder as the current one.
+    // The move-old-files code below then saw every saved file as an old copy and DELETED it on the next
+    // access (so @rememberme.xml, @updates_read.xml, ... never survived). Only migrate from a different folder.
+    if (PathConform(m_strResourcePrivateDirectoryPathOld).CompareI(PathConform(m_strResourcePrivateDirectoryPath)))
+        m_strResourcePrivateDirectoryPathOld.clear();
+
     // Move this after the CreateVirtualMachine line and heads will roll
     m_bOOPEnabled = bEnableOOP;
     m_iDownloadPriorityGroup = 0;
@@ -360,7 +366,7 @@ void CResource::Load()
         {
             // Load the file
             std::vector<char> buffer;
-            const bool        bLoaded = FileLoad(pResourceFile->GetName(), buffer);
+            const bool        bLoaded = MajorRpCacheLoad(pResourceFile->GetName(), buffer);  // MAJOR RP: unscrambled in memory
             const char*       pBufferData = buffer.empty() ? nullptr : &buffer.at(0);
 
             DECLARE_PROFILER_SECTION(OnPreLoadScript)
@@ -371,7 +377,10 @@ void CResource::Load()
                 pResourceFile->SetLastClientChecksum(checksum);
 
                 if (checksum == pResourceFile->GetServerChecksum())
+                {
                     m_pLuaVM->LoadScriptFromBuffer(pBufferData, buffer.size(), pResourceFile->GetName());
+                    MajorRpCacheScrambleFile(pResourceFile->GetName());  // MAJOR RP: store it scrambled from now on
+                }
                 else
                     HandleDownloadedFileTrouble(pResourceFile, true);
             }
@@ -388,6 +397,8 @@ void CResource::Load()
             {
                 HandleDownloadedFileTrouble(pResourceFile, false);
             }
+            else
+                MajorRpCacheScrambleFile(pResourceFile->GetName());  // MAJOR RP: models stored scrambled from now on
         }
     }
 

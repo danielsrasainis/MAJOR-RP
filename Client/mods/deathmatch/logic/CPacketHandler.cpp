@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 #include <game/CClock.h>
 #include <game/CFireManager.h>
 #include <game/CGarage.h>
@@ -287,6 +288,7 @@ void CPacketHandler::Packet_ServerConnected(NetBitStreamInterface& bitStream)
     StripUnwantedCharacters(szVersionString, ' ');
 
     // Echo Connected to the chatbox
+#if !MAJORRP_SINGLE_SKIN  // Portland RP (Danex 2026-12-02): no "* Connected! [server version]" line in the chat on join
     if (szVersionString[0] != '\0')
     {
         g_pCore->ChatPrintfColor("* Connected! [%s]", false, CHATCOLOR_INFO, szVersionString);
@@ -295,6 +297,7 @@ void CPacketHandler::Packet_ServerConnected(NetBitStreamInterface& bitStream)
     {
         g_pCore->ChatEchoColor("* Connected!", CHATCOLOR_INFO);
     }
+#endif
 
     // Get the long server version
     SString strServerVersionSortable;

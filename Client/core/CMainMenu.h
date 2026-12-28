@@ -33,6 +33,8 @@ struct sMenuItem
     int              nativeSizeX;
     int              nativeSizeY;
     CGUIStaticImage* image;
+    CGUIStaticImage* hoverImage = nullptr;  // MAJOR RP: highlighted version, faded in on hover
+    CGUIStaticImage* iconImage = nullptr;   // MAJOR RP: the icon on its own, slides left on hover
     float            animProgress{};
 };
 
@@ -81,7 +83,99 @@ public:
     // Returns false and shows a dialog if the local server cannot run on this OS (e.g. 32-bit).
     bool WarnIfLocalServerUnsupported();
 
+    // MAJOR RP: true if connect errors can be shown on the menu (the menu is on screen)
+    bool MajorRpCanShowConnectState();
+    // MAJOR RP: orange text above PLAY that fades out after a few seconds
+    void MajorRpShowConnectError(const SString& strMessage);
+
 private:
+    // MAJOR RP: menu animations and sounds
+    void          MajorRpPlaySound(unsigned int uiSound);
+    void          MajorRpAnimate();
+    void          MajorRpLayoutItems(bool bIsIngame);
+    sMenuItem*    m_pMajorRpPlay = nullptr;
+    sMenuItem*    m_pMajorRpContinue = nullptr;
+    float         m_fMajorRpBase = 0;
+    float         m_fMajorRpGap = 0;
+    CVector2D     m_vecBgBasePos;
+    CVector2D     m_vecBgBaseSize;
+    unsigned long m_ulMajorRpStartTick = 0;
+    bool          m_bMajorRpLogoDone = false;
+
+    // Portland RP: tile row (MAJORRP_MENU_TILES) and the MAP tile (MAJORRP_MENU_MAP)
+    sMenuItem* MajorRpTileAt(int iCursorX, int iCursorY);
+    void       MajorRpShowMapView(bool bShow);
+    bool       OnMajorRpMapViewClick(CGUIElement*)
+    {
+        MajorRpShowMapView(false);
+        return true;
+    }
+    void             OnMajorRpMapClick();
+    sMenuItem*       m_pMajorRpMap = nullptr;
+    CGUIStaticImage* m_pMajorRpMapView = nullptr;  // dark full-screen cover with the map picture on it
+    float            m_fMajorRpTilePitch = 0;      // centre-to-centre distance between tiles (canvas px)
+
+    // MAJOR RP: PLAY -> "CONNECTING..." state
+    void                          MajorRpUpdateConnectState();
+    void                          MajorRpPlaceStatusLabel();
+    CGUIStaticImage*              m_pMajorRpConnecting = nullptr;
+    CGUIStaticImage*              m_pMajorRpEntering = nullptr;
+    bool                          m_bMajorRpEnteringShown = false;
+    std::vector<CGUIStaticImage*> m_majorRpSpinner;
+    CGUILabel*                    m_pMajorRpStatus = nullptr;
+    bool                          m_bMajorRpConnectingShown = false;
+    SString                       m_strMajorRpError;
+    unsigned long                 m_ulMajorRpErrorTick = 0;
+    unsigned int                  m_uiMajorRpSpinnerFrame = 0;
+    bool                          m_bMajorRpHandCursor = false;
+
+    // MAJOR RP: corner links and server status
+    void                   MajorRpCreateCornerInfo();
+    void                   MajorRpUpdateServerStatus();
+    // One handler per link: the CGUIElement* a handler gets is not the same pointer as the
+    // CGUIStaticImage* we keep (multiple inheritance), so it can't be compared
+    void MajorRpLinkClick(int iLink);
+    void MajorRpLinkHover(int iLink, bool bHover);
+    bool OnMajorRpDiscordClick(CGUIElement*)
+    {
+        MajorRpLinkClick(0);
+        return true;
+    }
+    bool OnMajorRpYouTubeClick(CGUIElement*)
+    {
+        MajorRpLinkClick(1);
+        return true;
+    }
+    bool OnMajorRpDiscordEnter(CGUIElement*)
+    {
+        MajorRpLinkHover(0, true);
+        return true;
+    }
+    bool OnMajorRpYouTubeEnter(CGUIElement*)
+    {
+        MajorRpLinkHover(1, true);
+        return true;
+    }
+    bool OnMajorRpDiscordLeave(CGUIElement*)
+    {
+        MajorRpLinkHover(0, false);
+        return true;
+    }
+    bool OnMajorRpYouTubeLeave(CGUIElement*)
+    {
+        MajorRpLinkHover(1, false);
+        return true;
+    }
+    CGUIStaticImage*       m_pMajorRpLinks[2] = {};
+    CGUIStaticImage*       m_pMajorRpLinkHovers[2] = {};
+    CGUIStaticImage*       m_pMajorRpDots[3] = {};  // green, red, grey
+    CGUILabel*             m_pMajorRpServerText = nullptr;
+    class CServerListItem* m_pMajorRpServerQuery = nullptr;
+    unsigned long          m_ulMajorRpQueryTick = 0;
+    int                    m_iMajorRpServerState = -2;  // -1 checking, 0 offline, 1 online
+    unsigned short         m_usMajorRpPlayers = 0;
+    unsigned short         m_usMajorRpMaxPlayers = 0;
+
     sMenuItem* CreateItem(unsigned char menuType, const char* szFilename, CVector2D vecRelPosition);
     bool       SetItemHoverProgress(sMenuItem* pItem, float fProgress, bool bHovering);
 
@@ -195,5 +289,7 @@ private:
         MENU_ITEM_SETTINGS,
         MENU_ITEM_ABOUT,
         MENU_ITEM_QUIT,
+        MENU_ITEM_CONTINUE,  // MAJOR RP: back to the game from the ESC menu
+        MENU_ITEM_MAP,       // Portland RP: Liberty City map (picture when offline, F11 map in game)
     };
 };

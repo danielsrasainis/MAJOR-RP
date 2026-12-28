@@ -83,7 +83,7 @@ Function .onInit
 	Call DoRightsElevation
 
 	; Try to find previously saved MTA:SA install path
-	ReadRegStr $Install_Dir HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location"
+	ReadRegStr $Install_Dir HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location"
 	${If} $Install_Dir == ""
 		ReadRegStr $Install_Dir HKLM "SOFTWARE\Multi Theft Auto: San Andreas ${0.0}" "Last Install Location"
 	${EndIf}
@@ -97,7 +97,7 @@ Function .onInit
 FunctionEnd
 
 Function .onInstSuccess
-	WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location" $INSTDIR
+	WriteRegStr HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location" $INSTDIR
 
 	;UAC::Unload ;Must call unload!
 FunctionEnd
@@ -111,13 +111,13 @@ InstType /NOCUSTOM
 Name "${PRODUCT_NAME_NO_VER} ${PRODUCT_VERSION}"
 OutFile "${INSTALL_OUTPUT}"
 
-InstallDirRegKey HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location"
+InstallDirRegKey HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location"
 ShowInstDetails show
 
 Section "Data files" SEC01
 	SectionIn 1 RO ; section is required
 
-	WriteRegStr HKLM "SOFTWARE\Multi Theft Auto: San Andreas All\${0.0}" "Last Install Location" $INSTDIR
+	WriteRegStr HKLM "SOFTWARE\MAJOR RP All\${0.0}" "Last Install Location" $INSTDIR
 
 	SetOverwrite on
 
@@ -155,41 +155,16 @@ Section "Data files" SEC01
 	SetOutPath "$INSTDIR\MTA\config"
 	File "${FILES_ROOT}\MTA San Andreas\mta\config\chatboxpresets.xml"
 
-	SetOutPath "$INSTDIR\skins\Classic"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Classic\CGUI.is.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Classic\CGUI.lnf.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Classic\CGUI.png"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Classic\CGUI.xml"
+	SetOutPath "$INSTDIR\skins\MAJOR RP"
+	File "${FILES_ROOT}\MTA San Andreas\skins\MAJOR RP\CGUI.is.xml"
+	File "${FILES_ROOT}\MTA San Andreas\skins\MAJOR RP\CGUI.lnf.xml"
+	File "${FILES_ROOT}\MTA San Andreas\skins\MAJOR RP\CGUI.png"
+	File "${FILES_ROOT}\MTA San Andreas\skins\MAJOR RP\CGUI.xml"
 
-    SetOutPath "$INSTDIR\skins\Default"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default\CGUI.is.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default\CGUI.lnf.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default\CGUI.png"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default\CGUI.xml"
 
-    SetOutPath "$INSTDIR\skins\Lighter black"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Lighter black\CGUI.is.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Lighter black\CGUI.lnf.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Lighter black\CGUI.png"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Lighter black\CGUI.xml"
 
-	SetOutPath "$INSTDIR\skins\Default 2023"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default 2023\CGUI.is.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default 2023\CGUI.lnf.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default 2023\CGUI.png"
-    File "${FILES_ROOT}\MTA San Andreas\skins\Default 2023\CGUI.xml"
 
-	SetOutPath "$INSTDIR\skins\GWEN Blue"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Blue\CGUI.is.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Blue\CGUI.lnf.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Blue\CGUI.png"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Blue\CGUI.xml"
 
-	SetOutPath "$INSTDIR\skins\GWEN Orange"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Orange\CGUI.is.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Orange\CGUI.lnf.xml"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Orange\CGUI.png"
-    File "${FILES_ROOT}\MTA San Andreas\skins\GWEN Orange\CGUI.xml"
 
 	SetOutPath "$INSTDIR\MTA\cgui"
 	File "${FILES_ROOT}\MTA San Andreas\mta\cgui\Falagard.xsd"

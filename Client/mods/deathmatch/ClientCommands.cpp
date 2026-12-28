@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 #include <game/CWeapon.h>
 #include <game/CTaskManager.h>
 #include <game/Task.h>
@@ -249,6 +250,11 @@ void COMMAND_PlayerMap(const char* szCmdLine)
 void COMMAND_PlayerMapZoomIn(const char* szCmdLine)
 {
     CPlayerMap* playerMap = g_pClientGame->GetPlayerMap();
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    if (playerMap->IsPlayerMapShowing())
+        playerMap->PortlandZoomKey(true);
+    return;
+#endif
     if (playerMap->IsPlayerMapShowing())
         playerMap->ZoomIn();
 }
@@ -256,6 +262,11 @@ void COMMAND_PlayerMapZoomIn(const char* szCmdLine)
 void COMMAND_PlayerMapZoomOut(const char* szCmdLine)
 {
     CPlayerMap* playerMap = g_pClientGame->GetPlayerMap();
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    if (playerMap->IsPlayerMapShowing())
+        playerMap->PortlandZoomKey(false);
+    return;
+#endif
     if (playerMap->IsPlayerMapShowing())
         playerMap->ZoomOut();
 }
@@ -263,6 +274,12 @@ void COMMAND_PlayerMapZoomOut(const char* szCmdLine)
 void COMMAND_PlayerMapMoveNorth(const char* szCmdLine)
 {
     CPlayerMap* playerMap = g_pClientGame->GetPlayerMap();
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    // Portland RP: one step per key press instead of sliding to the edge
+    if (playerMap->IsPlayerMapShowing())
+        playerMap->PortlandStep(0, 1);
+    return;
+#endif
     if (!playerMap->IsPlayerMapShowing())
         return;
 
@@ -282,6 +299,12 @@ void COMMAND_PlayerMapMoveNorth(const char* szCmdLine)
 void COMMAND_PlayerMapMoveSouth(const char* szCmdLine)
 {
     CPlayerMap* playerMap = g_pClientGame->GetPlayerMap();
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    // Portland RP: one step per key press instead of sliding to the edge
+    if (playerMap->IsPlayerMapShowing())
+        playerMap->PortlandStep(0, -1);
+    return;
+#endif
     if (!playerMap->IsPlayerMapShowing())
         return;
 
@@ -301,6 +324,12 @@ void COMMAND_PlayerMapMoveSouth(const char* szCmdLine)
 void COMMAND_PlayerMapMoveEast(const char* szCmdLine)
 {
     CPlayerMap* playerMap = g_pClientGame->GetPlayerMap();
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    // Portland RP: one step per key press instead of sliding to the edge
+    if (playerMap->IsPlayerMapShowing())
+        playerMap->PortlandStep(1, 0);
+    return;
+#endif
     if (!playerMap->IsPlayerMapShowing())
         return;
 
@@ -320,6 +349,12 @@ void COMMAND_PlayerMapMoveEast(const char* szCmdLine)
 void COMMAND_PlayerMapMoveWest(const char* szCmdLine)
 {
     CPlayerMap* playerMap = g_pClientGame->GetPlayerMap();
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    // Portland RP: one step per key press instead of sliding to the edge
+    if (playerMap->IsPlayerMapShowing())
+        playerMap->PortlandStep(-1, 0);
+    return;
+#endif
     if (!playerMap->IsPlayerMapShowing())
         return;
 

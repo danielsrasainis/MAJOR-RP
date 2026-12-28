@@ -61,6 +61,13 @@ enum eFontType
     FONT_DIPLOMA,
     FONT_BECKETT,
     FONT_UNIFONT,
+    FONT_ANTON,           // Portland RP built-in fonts (MTA/cgui/fonts)
+    FONT_SIGNPAINTER,
+    FONT_ANGRYBIRDS,
+    FONT_INTER_LIGHT,
+    FONT_ROBOTO,          // Portland RP: Roboto (same as the chat-system chat box), used by the debug view
+    FONT_ROBOTO_MEDIUM,
+    FONT_ROBOTO_BOLD,
     NUM_FONTS
 };
 

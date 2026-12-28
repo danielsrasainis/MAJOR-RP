@@ -12,8 +12,7 @@ if defined PREMAKE_FILE (
 rem Update CEF eventually
 utils\premake5.exe %PREMAKE5_FLAGS% install_cef
 
-rem Update Unifont
-utils\premake5.exe %PREMAKE5_FLAGS% install_unifont
+rem Portland RP: Unifont is not shipped (English only, fonts in MTA\cgui\fonts)
 
 rem Update discord-rpc
 utils\premake5.exe %PREMAKE5_FLAGS% install_discord

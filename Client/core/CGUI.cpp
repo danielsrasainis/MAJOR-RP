@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 #include "CNewsBrowser.h"
 #include <game/CGame.h>
 #include <windowsx.h>
@@ -24,7 +25,11 @@ CLocalGUI* CSingleton<CLocalGUI>::m_pSingleton = NULL;
 #endif
 #define GET_WHEEL_DELTA_WPARAM(wParam) ((short)HIWORD(wParam))
 
+#if MAJORRP_SINGLE_SKIN
+const char* const DEFAULT_SKIN_NAME = MAJORRP_GUI_SKIN;  // MAJOR RP: the only skin shipped
+#else
 const char* const DEFAULT_SKIN_NAME = "Default 2023";  // TODO: Change to whatever the default skin is if it changes
+#endif
 
 CLocalGUI::CLocalGUI()
 {
@@ -190,7 +195,7 @@ void CLocalGUI::CreateWindows(bool bGameIsAlreadyLoaded)
 
     // Create the overlayed version labels
     CVector2D ScreenSize = pGUI->GetResolution();
-    SString   strText = "MTA:SA " MTA_DM_BUILDTAG_SHORT;
+    SString   strText = MAJORRP_PRODUCT_NAME " " MTA_DM_BUILDTAG_SHORT;
     if (_NETCODE_VERSION_BRANCH_ID != 0x04)
         strText += SString(" (%X)", _NETCODE_VERSION_BRANCH_ID);
     m_pLabelVersionTag = reinterpret_cast<CGUILabel*>(pGUI->CreateLabel(strText));
@@ -202,6 +207,9 @@ void CLocalGUI::CreateWindows(bool bGameIsAlreadyLoaded)
     m_pLabelVersionTag->MoveToBack();
     if (MTASA_VERSION_TYPE < VERSION_TYPE_UNTESTED)
         m_pLabelVersionTag->SetAlwaysOnTop(true);
+#if MAJORRP_HIDE_VERSION_LABEL
+    m_pLabelVersionTag->SetVisible(false);  // Portland RP: no version text in the corner
+#endif
 
     // Create mainmenu
     m_pMainMenu = new CMainMenu(pGUI);
@@ -225,6 +233,9 @@ void CLocalGUI::CreateObjects(IUnknown* pDevice)
     SString           currentSkinName;
     CClientVariables* cvars = CCore::GetSingleton().GetCVars();
     cvars->Get("current_skin", currentSkinName);
+#if MAJORRP_SINGLE_SKIN
+    currentSkinName.clear();  // MAJOR RP: always use the MAJOR RP skin
+#endif
     if (currentSkinName.empty())
     {
         currentSkinName = DEFAULT_SKIN_NAME;

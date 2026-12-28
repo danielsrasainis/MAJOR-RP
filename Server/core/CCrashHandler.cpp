@@ -11,6 +11,7 @@
 
 #include "StdInc.h"
 #include "CCrashHandler.h"
+#include "majorrp_config.h"
 #include "version.h"
 #ifdef WIN32
     #include "CExceptionInformation_Impl.h"
@@ -142,7 +143,7 @@ inline __attribute__((always_inline)) static void SaveBacktraceSummary()
     sFileName.Format("server_%s_%04d%02d%02d_%02d%02d.log", MTA_DM_BUILDTYPE, tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min);
 
     SString sContent;
-    sContent += SString("MTA:SA Server v%s-r%d-%s crash report.\n", MTA_DM_VERSIONSTRING, MTASA_VERSION_BUILD, MTA_DM_BUILDTYPE);
+    sContent += SString(MAJORRP_PRODUCT_NAME " Server (based on MTA:SA v%s-r%d-%s) crash report.\n", MTA_DM_VERSIONSTRING, MTASA_VERSION_BUILD, MTA_DM_BUILDTYPE);
     sContent += SString("%04d-%02d-%02d %02d:%02d\n", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min);
     sContent += SString("Caught %d addresses ...\n\n", iAmount);
     sContent += "Backtrace:\n";

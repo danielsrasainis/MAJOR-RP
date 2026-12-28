@@ -52,4 +52,8 @@ public:
     virtual COMMANDENTRY*                      Get(const char* szCommand, bool bCheckIfMod = false, bool bModCommand = false) = 0;
     virtual std::list<COMMANDENTRY*>::iterator IterBegin() = 0;
     virtual std::list<COMMANDENTRY*>::iterator IterEnd() = 0;
+
+    // MAJOR RP: run a console command at the start of the next frame (outside any running Lua script),
+    // for commands like "reconnect" that unload the scripts that asked for them
+    virtual void ExecuteNextFrame(const char* szCommand, const char* szParameters) = 0;
 };

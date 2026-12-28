@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "SharedUtil.Misc.h"
+#include "majorrp_config.h"
 #include "SharedUtil.Time.h"
 #include <cstdint>
 #include <algorithm>
@@ -309,8 +310,8 @@ CDuplicateLineFilter<SReportLine> ms_ReportLineFilter;
 
 #ifdef MTA_CLIENT
 
-    #define PRODUCT_REGISTRY_PATH   "Software\\Multi Theft Auto: San Andreas All"  // HKLM
-    #define PRODUCT_COMMON_DATA_DIR "MTA San Andreas All"                          // C:\ProgramData
+    #define PRODUCT_REGISTRY_PATH   MAJORRP_REGISTRY_PATH    // HKLM (MAJOR RP: was "Software\\Multi Theft Auto: San Andreas All")
+    #define PRODUCT_COMMON_DATA_DIR MAJORRP_COMMON_DATA_DIR  // C:\ProgramData (MAJOR RP: was "MTA San Andreas All")
     #define TROUBLE_URL1            "https://help.multitheftauto.com/sa/trouble/?v=_VERSION_&id=_ID_&tr=_TROUBLE_"
 
     //
@@ -388,7 +389,7 @@ bool SharedUtil::IsUsableMtasaInstallRoot(const SString& strPath)
     if (strPath.empty())
         return false;
 
-    return FileExists(PathJoin(strPath, "Multi Theft Auto.exe")) || FileExists(PathJoin(strPath, "Multi Theft Auto_d.exe")) ||
+    return FileExists(PathJoin(strPath, "Launcher.exe")) || FileExists(PathJoin(strPath, "Launcher_d.exe")) ||
            FileExists(PathJoin(strPath, "mta", "core.dll")) || FileExists(PathJoin(strPath, "MTA", "core.dll")) ||
            FileExists(PathJoin(strPath, "mta", "core_d.dll")) || FileExists(PathJoin(strPath, "MTA", "core_d.dll"));
 }
@@ -508,6 +509,18 @@ SString SharedUtil::GetMTASABaseDir()
         }
         if (strInstallRoot.empty())
         {
+            // MAJOR RP: portable mode. If the running exe sits in a valid install folder (e.g. an
+            // unzipped build in C:\MAJOR RP), use that folder. Without an installer nothing grants
+            // write access to the HKLM key, so "Last Run Location" may never get written.
+            const SString strLaunchDir = GetLaunchPath();
+            if (SharedUtil::IsUsableMtasaInstallRoot(strLaunchDir) && !SharedUtil::IsTemporaryUpdateLaunchPath(strLaunchDir))
+            {
+                strInstallRoot = strLaunchDir;
+                strInstallRootSource = "launch path (portable)";
+            }
+        }
+        if (strInstallRoot.empty())
+        {
             // Read each registry view independently and apply install-root validation per view, so a
             // stale or temp-path value in one view cannot shadow a usable real install root in
             // another. Order: 64-bit view, 32-bit view, default view.
@@ -586,7 +599,7 @@ bool SharedUtil::IsGTAProcess()
         return true;
     }
 
-    if (strExecutable.EndsWithI("Multi Theft Auto.exe"))
+    if (strExecutable.EndsWithI("Launcher.exe"))
     {
         iResult = 0;
         return false;
@@ -1677,7 +1690,7 @@ bool SharedUtil::ProcessPendingBrowseToSolution()
     ClearPendingBrowseToSolution();
 
     SString strTitle;
-    strTitle.Format("MTA: San Andreas %s   (CTRL+C to copy)", strErrorCode.c_str());
+    strTitle.Format(MAJORRP_PRODUCT_NAME " %s   (CTRL+C to copy)", strErrorCode.c_str());
     // Show message if set, ask question if required, and then launch URL
     if (iFlags & ASK_GO_ONLINE)
     {
@@ -1698,7 +1711,7 @@ bool SharedUtil::ProcessPendingBrowseToSolution()
     MessageBoxUTF8(
         NULL,
         _("Your browser will now display a web page with some help infomation.\n\n(If the page fails to load, paste (CTRL-V) the URL into your web browser)"),
-        "MTA: San Andreas", MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
+        MAJORRP_PRODUCT_NAME, MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
 
     SString strQueryURL = GetApplicationSetting("trouble-url");
     if (strQueryURL == "")

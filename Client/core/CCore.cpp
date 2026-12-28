@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 #include <game/CGame.h>
 #include <game/CSettings.h>
 #include <Accctrl.h>
@@ -1328,6 +1329,9 @@ void CCore::DoPostFramePulse()
     if (m_bQuitOnPulse)
         Quit();
 
+    // MAJOR RP: console command queued by a script (e.g. chat-system "/reconnect"), now outside any Lua call
+    m_pCommands->ProcessNextFrameCommand();
+
     if (m_bDestroyMessageBox)
     {
         RemoveMessageBox();
@@ -2478,8 +2482,21 @@ bool CCore::IsUsingCustomStreamingMemorySize()
 // Streaming memory size used [In Bytes]
 size_t CCore::GetStreamingMemory()
 {
-    return IsUsingCustomStreamingMemorySize() ? m_CustomStreamingMemoryLimitBytes
-                                              : CVARS_GET_VALUE<size_t>("streaming_memory") * 1024 * 1024;  // MB to B conversion
+    if (IsUsingCustomStreamingMemorySize())
+        return m_CustomStreamingMemoryLimitBytes;
+
+    size_t sizeMB = CVARS_GET_VALUE<size_t>("streaming_memory");
+#if defined(MAJORRP_MIN_STREAMING_MEMORY_MB)
+    // Portland RP: Liberty City needs more model memory than the settings slider allows (see majorrp_config.h)
+    static size_t s_floorMB = 0;
+    if (s_floorMB == 0)
+    {
+        const size_t ramMB = static_cast<size_t>(GetWMITotalPhysicalMemory() / 1024LL / 1024LL);
+        s_floorMB = std::max<size_t>(1, std::min<size_t>(MAJORRP_MIN_STREAMING_MEMORY_MB, ramMB / 4));
+    }
+    sizeMB = std::max(sizeMB, s_floorMB);
+#endif
+    return sizeMB * 1024 * 1024;  // MB to B conversion
 }
 
 // Discord rich presence

@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "majorrp_config.h"
 #include <algorithm>
 #include <vector>
 #include <core/CClientCommands.h>
@@ -888,12 +889,23 @@ void CSettings::CreateGUI()
     m_pButtonGenerateNickIcon->SetProperty("DistributeCapturedInputs", "True");
 
     m_pSavePasswords = reinterpret_cast<CGUICheckBox*>(pManager->CreateCheckBox(pTabMultiplayer, _("Save server passwords"), true));
+#if MAJORRP_LOCK_TO_SERVER
+    // MAJOR RP: single server, no server browser options (hidden, and the gap is closed)
+    m_pSavePasswords->SetPosition(CVector2D(vecTemp.fX, vecTemp.fY + 15.0f));
+    m_pSavePasswords->SetVisible(false);
+#else
     m_pSavePasswords->SetPosition(CVector2D(vecTemp.fX, vecTemp.fY + 35.0f));
+#endif
     m_pSavePasswords->GetPosition(vecTemp, false);
     m_pSavePasswords->AutoSize(NULL, 20.0f);
 
     m_pAutoRefreshBrowser = reinterpret_cast<CGUICheckBox*>(pManager->CreateCheckBox(pTabMultiplayer, _("Auto-refresh server browser"), true));
+#if MAJORRP_LOCK_TO_SERVER
+    m_pAutoRefreshBrowser->SetPosition(CVector2D(vecTemp.fX, vecTemp.fY));
+    m_pAutoRefreshBrowser->SetVisible(false);
+#else
     m_pAutoRefreshBrowser->SetPosition(CVector2D(vecTemp.fX, vecTemp.fY + 20.0f));
+#endif
     m_pAutoRefreshBrowser->GetPosition(vecTemp, false);
     m_pAutoRefreshBrowser->AutoSize(NULL, 20.0f);
 
@@ -982,6 +994,16 @@ void CSettings::CreateGUI()
     m_pPlayerMapImageCombo->AddItem(_("1024 x 1024 (Default)"));  // index 0
     m_pPlayerMapImageCombo->AddItem(_("2048 x 2048"));            // index 1
     m_pPlayerMapImageCombo->SetReadOnly(true);
+
+#if MAJORRP_PLAYER_MAP_SIMPLE
+    // Portland RP: no map settings in the menu, the F11 map always uses liberty.png
+    m_pMapRenderingLabel->SetVisible(false);
+    m_pMapAlphaLabel->SetVisible(false);
+    m_pMapAlpha->SetVisible(false);
+    m_pMapAlphaValueLabel->SetVisible(false);
+    m_pPlayerMapImageLabel->SetVisible(false);
+    m_pPlayerMapImageCombo->SetVisible(false);
+#endif
 
     /**
      *  Audio tab
@@ -1802,7 +1824,9 @@ void CSettings::CreateGUI()
     m_pProgressAnimationCombo->AddItem(_("Off"))->SetData((void*)0);
     m_pProgressAnimationCombo->AddItem(_("Default"))->SetData((void*)1);
     m_pProgressAnimationCombo->SetReadOnly(true);
-    vecTemp.fY += fLineHeight;
+    // MAJOR RP: the grey MTA loading spinner is never drawn (our own download box shows progress), so no option
+    m_pProgressAnimationLabel->SetVisible(false);
+    m_pProgressAnimationCombo->SetVisible(false);
 
     // Process priority
     m_pPriorityLabel = reinterpret_cast<CGUILabel*>(pManager->CreateLabel(pTabAdvanced, _("Process priority:")));
@@ -2499,6 +2523,12 @@ void CSettings::PopulateResolutionComboBox()
 //
 void CSettings::UpdateFullScreenComboBoxEnabled()
 {
+#if MAJORRP_HIDE_FULLSCREEN_MODE_WHEN_WINDOWED
+    // MAJOR RP: the greyed-out row was hard to see in the dark skin, so hide it while Windowed is ticked
+    const bool bWindowed = m_pCheckBoxWindowed->GetSelected();
+    m_pFullscreenStyleLabel->SetVisible(!bWindowed);
+    m_pFullscreenStyleCombo->SetVisible(!bWindowed);
+#endif
     if (m_pCheckBoxWindowed->GetSelected())
     {
         m_pFullscreenStyleLabel->SetAlpha(0.42f);
@@ -3018,6 +3048,11 @@ void CSettings::CreateInterfaceTabGUI()
         m_pInterfaceSkinSelector->SetPosition(CVector2D(vecTemp.fX + fIndentX, vecTemp.fY - 1.0f));
         m_pInterfaceSkinSelector->SetSize(CVector2D(fComboWidth, 200.0f));
         m_pInterfaceSkinSelector->SetReadOnly(true);
+#if MAJORRP_SINGLE_SKIN
+        // MAJOR RP: one skin only, no skin chooser
+        pLabel->SetVisible(false);
+        m_pInterfaceSkinSelector->SetVisible(false);
+#endif
     }
 
     //
@@ -4809,7 +4844,11 @@ void CSettings::SaveData()
         bBrowserVideoAccelSettingChanged)
         ShowRestartQuestion();
     else if (CModManager::GetSingleton().IsLoaded() && bBrowserSettingChanged)
+#if MAJORRP_NO_DISCONNECT
+        ShowRestartQuestion();  // Portland RP: players can't disconnect, so ask for a game restart instead
+#else
         ShowDisconnectQuestion();
+#endif
 }
 
 void CSettings::RemoveKeyBindSection(char* szSectionName)
@@ -4990,7 +5029,7 @@ void CSettings::CreateChatColorTab(eChatColorType eType, const char* szName, CGU
         pPreviewImage->SetPosition(CVector2D(10.0f, 10.0f));
         pPreviewImage->SetSize(CVector2D(fSize - 20.0f, fSize - 20.0f));
 
-        if (pPreviewImage->LoadFromFile(CalcMTASAPath("MTA\\cgui\\images\\radarset\\01.png")))
+        if (pPreviewImage->LoadFromFile(CalcMTASAPath("MTA\\cgui\\images\\blips\\01.png")))
         {
             m_pChatColorPreview[eType] = pPreviewImage;
             UpdateChatColorPreview(eType);
@@ -5785,6 +5824,7 @@ static void ShowRichPresenceShareDataCallback(void* ptr, unsigned int uiButton)
     CCore::GetSingleton().GetLocalGUI()->GetMainMenu()->GetQuestionWindow()->Reset();
 
     CVARS_SET("discord_rpc_share_data", static_cast<bool>(uiButton));
+    CCore::GetSingleton().SaveConfig();  // MAJOR RP: save the answer right away
 }
 
 void CSettings::ShowRichPresenceShareDataQuestionBox() const

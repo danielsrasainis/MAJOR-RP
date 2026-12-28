@@ -1,13 +1,27 @@
 name: Build
 
-# Trigger the workflow on any pull request, push or manual dispatch
-on: [pull_request, push, workflow_dispatch]
+# Portland RP: this public repository only compiles the source code. The Liberty City map data, the F11 map
+# picture and the player installer are not here on purpose; the installer is put together elsewhere.
+# Runs only for the portland-rp branch or by hand, so other branches don't start long builds.
+on:
+  push:
+    branches: [portland-rp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces a build that is still running
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
     strategy:
+      fail-fast: false      # a client error must not hide the server result, and the other way round
       matrix:
-        platform: [win32, x64, arm64]
+        platform: [win32, x64]  # win32 = game client, x64 = Windows server
     name: windows-${{ matrix.platform }}
     runs-on: windows-2025-vs2026
     steps:
@@ -35,6 +49,15 @@ jobs:
       - name: Install data files
         run: utils\premake5 install_data
 
+      - name: Pack built-in models
+        # Needs the repository secret. Without it the client builds without the built-in models.
+        run: |
+          python -m pip install --quiet cryptography
+          python utils/majorrp_pack_models.py
+        shell: bash
+        env:
+          MAJORRP_MODELS_PRIVATE_KEY: ${{ secrets.MAJORRP_MODELS_PRIVATE_KEY }}
+
       - name: Run Build
         run: win-build.bat release ${{ matrix.platform }}
         shell: cmd
@@ -47,35 +70,6 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: InstallFiles-${{ matrix.platform }}
+          name: PortlandRP-${{ matrix.platform }}
           path: InstallFiles/
-
-  macOS:
-    name: macOS
-    runs-on: macOS-15
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Install MySQL
-        run: brew install mysql
-        continue-on-error: true
-
-      - name: Link MySQL
-        run: brew link --overwrite mysql
-
-      - name: Run Build
-        run: ./linux-build.sh
-
-  linux:
-    strategy:
-      matrix:
-        architecture: [x64, arm64]
-    name: linux-${{ matrix.architecture }}
-    runs-on: ubuntu-latest
-    container:
-      image: docker://ghcr.io/multitheftauto/mtasa-blue-build:latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Run Build
-        run: /docker-entrypoint.sh --arch=${{ matrix.architecture }}
+          retention-days: 7

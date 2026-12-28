@@ -74,7 +74,7 @@ CChecksum CDownloadableResource::GenerateClientChecksum()
     }
 
     long long startMs = GetTickCount64_();
-    m_LastClientChecksum = CChecksum::GenerateChecksumFromFileUnsafe(m_strName);
+    m_LastClientChecksum = MajorRpCacheChecksum(m_strName);  // MAJOR RP: checksum of the unscrambled contents
     m_bClientChecksumVerified = true;
 
     if (s_bChecksumBatchActive)
@@ -85,8 +85,12 @@ CChecksum CDownloadableResource::GenerateClientChecksum()
 
 CChecksum CDownloadableResource::GenerateClientChecksum(CBuffer& outFileData)
 {
-    if (outFileData.LoadFromFile(m_strName))
+    std::vector<char> data;
+    if (MajorRpCacheLoad(m_strName, data))  // MAJOR RP: unscrambled contents (the browser gets these bytes)
+    {
+        outFileData = CBuffer(data.data(), static_cast<uint>(data.size()));
         m_LastClientChecksum = CChecksum::GenerateChecksumFromBuffer(outFileData.GetData(), outFileData.GetSize());
+    }
     else
         m_LastClientChecksum = CChecksum();
 

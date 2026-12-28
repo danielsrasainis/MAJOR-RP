@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include <StdInc.h>
+#include "majorrp_config.h"
 #define ALLOC_STATS_MODULE_NAME "client"
 #include "SharedUtil.hpp"
 #include <core/CClientCommands.h>
@@ -56,7 +57,9 @@ int CClient::ClientInitialize(const char* szArguments, CCoreInterface* pCore)
 
     // Register our local commands
     g_pCore->GetCommands()->SetExecuteHandler(COMMAND_Executed);
+#if !MAJORRP_NO_DISCONNECT
     g_pCore->GetCommands()->Add("disconnect", _("disconnect from the game"), COMMAND_Disconnect);
+#endif
     g_pCore->GetCommands()->Add("shownametags", _("shows the nametags"), COMMAND_ShowNametags);
     g_pCore->GetCommands()->Add("showchat", _("shows the chatbox"), COMMAND_ShowChat);
     g_pCore->GetCommands()->Add("shownetstat", _("shows the network statistics"), COMMAND_ShowNetstat);

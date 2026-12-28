@@ -64,6 +64,10 @@ private:
     int             m_barHeight{};
     int             m_barX{};
     int             m_barY{};
+
+    // Portland RP: the card fades in (like the old menu logo) instead of popping up
+    hrc::time_point m_fadeStart{};
+    BYTE            m_fadeAlpha{};
 };
 
 static Splash g_splash{};
@@ -120,7 +124,8 @@ bool Splash::CreateSplashWindow(HINSTANCE instance)
             return false;
     }
 
-    HWND window = CreateWindowExA(WS_EX_TOPMOST, windowClass.lpszClassName, "Multi Theft Auto Launcher", WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+    // Portland RP: WS_EX_LAYERED so the whole card can fade in (see UpdateLoadingBar)
+    HWND window = CreateWindowExA(WS_EX_TOPMOST | WS_EX_LAYERED, windowClass.lpszClassName, "Portland RP", WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
                                   CW_USEDEFAULT, NULL, NULL, instance, NULL);
 
     if (window == nullptr)
@@ -129,20 +134,25 @@ bool Splash::CreateSplashWindow(HINSTANCE instance)
         return false;
     }
 
-    // The source bitmap is 1000x500, but we render it at half size.
+    // The source bitmap is 1000x500. Portland RP: shown at 3/4 size (750x375 at 100% Windows scaling,
+    // was half size) so the logo is easy to see (Danex, 2026-12-01).
     SIZE monitorSize = GetPrimaryMonitorSize();
     UINT dpi = GetWindowDpi(window);
-    m_width = ScaleToDpi(500, dpi);
-    m_height = ScaleToDpi(250, dpi);
+    m_width = ScaleToDpi(750, dpi);
+    m_height = ScaleToDpi(375, dpi);
     int x = (monitorSize.cx - m_width) / 2;
     int y = (monitorSize.cy - m_height) / 2;
     MoveWindow(window, x, y, m_width, m_height, TRUE);
+    SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);  // start invisible, fades in
+    m_fadeStart = hrc::now();
+    m_fadeAlpha = 0;
     ShowWindow(window, SW_SHOW);
 
-    // Calculate the position and size of the loading bar.
+    // Calculate the position and size of the loading bar: a thin moving orange line along the bottom
+    // edge of the card (rows 490-499 of splash.bmp are kept black for it).
     m_barLastUpdate = hrc::now();
     m_barX = {};
-    m_barY = ScaleToDpi(197, dpi);
+    m_barY = ScaleToDpi(368, dpi);
     m_barWidth = m_width;
     m_barHeight = ScaleToDpi(5, dpi) + 1;  // We add 1 pixel because scaling can cause the bar to be too small.
 
@@ -393,6 +403,21 @@ void Splash::UpdateLoadingBar()
     constexpr long long UPDATE_RATE_IN_MS = 16;
 
     const hrc::time_point now = hrc::now();
+
+    // Portland RP: fade the card in over 0.9 seconds (smoothstep, the curve the old menu logo used)
+    if (m_fadeAlpha < 255 && m_window)
+    {
+        float t = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_fadeStart).count() / 900.0f;
+        if (t > 1.0f)
+            t = 1.0f;
+        const BYTE  alpha = static_cast<BYTE>(255.0f * t * t * (3 - 2 * t) + 0.5f);
+        if (alpha != m_fadeAlpha)
+        {
+            m_fadeAlpha = alpha;
+            SetLayeredWindowAttributes(m_window, 0, alpha, LWA_ALPHA);
+        }
+    }
+
     const long long       elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_barLastUpdate).count();
 
     if (elapsed < UPDATE_RATE_IN_MS)

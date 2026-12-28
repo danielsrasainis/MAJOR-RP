@@ -217,6 +217,42 @@ bool CResourceManager::ParseResourcePathInput(std::string strInput, CResource*& 
     return false;
 }
 
+bool CResourceManager::ParseMajorRpBuiltinPath(const std::string& strInput, std::string* pStrPath, std::string* pStrMetaPath)
+{
+    SString strFile = SString(strInput).Replace("\\", "/");
+    if (strFile.length() <= 9 || !SString(strFile.substr(0, 9)).CompareI(":majorrp/"))
+        return false;
+    strFile = strFile.substr(9);
+    if (!IsValidFilePath(strFile.c_str()))
+        return false;
+    const SString strExt = ExtractExtension(strFile).ToLower();
+    if (strExt != "png" && strExt != "jpg" && strExt != "dds")
+        return false;
+    if (pStrPath)
+        *pStrPath = CalcMTASAPath(PathJoin("MTA\\cgui\\images\\UI", strFile.Replace("/", "\\")));
+    if (pStrMetaPath)
+        *pStrMetaPath = "majorrp/" + strFile;
+    return true;
+}
+
+bool CResourceManager::ParseMajorRpMapPath(const std::string& strInput, std::string* pStrPath)
+{
+    const char   szPrefix[] = ":mrpmaps/";
+    const size_t uiPrefix = sizeof(szPrefix) - 1;
+    SString      strFile = SString(strInput).Replace("\\", "/");
+    if (strFile.length() <= uiPrefix || !SString(strFile.substr(0, uiPrefix)).CompareI(szPrefix))
+        return false;
+    strFile = strFile.substr(uiPrefix);
+    if (!IsValidFilePath(strFile.c_str()) || strFile.find('/') == std::string::npos)
+        return false;
+    const SString strExt = ExtractExtension(strFile).ToLower();
+    if (strExt != "dff" && strExt != "txd" && strExt != "col" && strExt != "img" && strExt != "ifp")
+        return false;
+    if (pStrPath)
+        *pStrPath = CalcMTASAPath(PathJoin("maps", strFile.Replace("/", "\\")));
+    return true;
+}
+
 // When a resource file is created
 void CResourceManager::OnAddResourceFile(CDownloadableResource* pResourceFile)
 {
@@ -279,7 +315,7 @@ void CResourceManager::ValidateResourceFile(const SString& strInFilename, const 
             if (buffer)
                 checksum = CChecksum::GenerateChecksumFromBuffer(buffer, bufferSize);
             else
-                checksum = CChecksum::GenerateChecksumFromFileUnsafe(strInFilename);
+                checksum = MajorRpCacheChecksum(strInFilename);  // MAJOR RP: unscrambled contents
             if (checksum != pResourceFile->GetServerChecksum())
             {
                 char szMd5[33];

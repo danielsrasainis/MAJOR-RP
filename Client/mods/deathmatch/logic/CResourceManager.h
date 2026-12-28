@@ -59,6 +59,11 @@ public:
 
     static bool ParseResourcePathInput(std::string strInput, CResource*& pResource, std::string* pStrPath, std::string* pStrMetaPath = nullptr,
                                        bool bPassSize = false);
+    // MAJOR RP: ":majorrp/<file>" = a read-only picture built into the client (MTA\cgui\images\majorrp\<file>),
+    // e.g. ":majorrp/map/world.png". Only used by the image loaders (dxCreateTexture, dxDrawImage, guiCreateStaticImage).
+    // MAJOR RP: ":mrpmaps/<map>/<file>" reads model files from <game dir>\maps\<map>\ (local map packs, read only)
+    static bool ParseMajorRpMapPath(const std::string& strInput, std::string* pStrPath);
+    static bool ParseMajorRpBuiltinPath(const std::string& strInput, std::string* pStrPath, std::string* pStrMetaPath = nullptr);
 
 private:
     CMappedList<CResource*>                   m_resources;

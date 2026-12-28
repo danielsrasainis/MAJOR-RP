@@ -93,6 +93,7 @@ public:
     LUA_DECLARE(AddCommandHandler);
     LUA_DECLARE(RemoveCommandHandler);
     LUA_DECLARE(ExecuteCommandHandler);
+    LUA_DECLARE(ExecuteConsoleCommand);  // MAJOR RP
     LUA_DECLARE(GetCommandHandlers);
 
     // Utility
