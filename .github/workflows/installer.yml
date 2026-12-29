@@ -34,6 +34,18 @@ jobs:
           python3 package.py extract "$(ls source/*.exe | sort | tail -1)" map map
           rm -rf source
           for f in game/models/portland/lc.img map/lc.ide map/lc_1.ipl map/lc_2.ipl map/lc_3.ipl map/water.dat map/tracks.dat map/sa_ids_replaced.txt map/cars.bin MTA/cgui/images/liberty.png; do test -s "map/$f" || { echo "Missing: $f"; exit 1; }; done
+      # Everything changed in the map after that installer was made: same folders as in the installed game
+      - uses: actions/checkout@v6
+        with:
+          repository: danielsrasainis/MAJOR-RP-Client
+          token: ${{ secrets.DANEX }}
+          ref: majorrp
+          sparse-checkout: map-changes
+          path: private
+          persist-credentials: false
+      - run: |
+          (cd private/map-changes && find . -type f ! -name README.md | sort)
+          cp -r private/map-changes/. map/ && rm -f map/README.md && rm -rf private
       - name: Put it together and check it
         run: |
           python3 package.py pack Setup.exe PortlandRP_installer.exe client map

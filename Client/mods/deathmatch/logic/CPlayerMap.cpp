@@ -26,6 +26,21 @@ enum
 
 constexpr std::array<std::uint32_t, 2> MAP_IMAGE_SIZES = {1024, 2048};
 
+// Which part of the world the map picture shows (metres)
+#if MAJORRP_PLAYER_MAP_SIMPLE
+// Portland RP: liberty.png starts at the upper edge of the northern hills, without the empty sea around the city (Danex 2026-12-29).
+// The same numbers are in the server resource gps, c_waypoint.lua
+constexpr float MAP_WORLD_LEFT = -2250.000f;
+constexpr float MAP_WORLD_BOTTOM = -2204.590f;
+constexpr float MAP_WORLD_SIZE = 4199.707f;
+#else
+constexpr float MAP_WORLD_LEFT = -3000.0f;
+constexpr float MAP_WORLD_BOTTOM = -3000.0f;
+constexpr float MAP_WORLD_SIZE = 6000.0f;
+#endif
+constexpr float MAP_WORLD_CENTRE_X = MAP_WORLD_LEFT + MAP_WORLD_SIZE / 2;
+constexpr float MAP_WORLD_CENTRE_Y = MAP_WORLD_BOTTOM + MAP_WORLD_SIZE / 2;
+
 CPlayerMap::CPlayerMap(CClientManager* pManager)
 {
     m_failedToLoadTextures = false;
@@ -445,7 +460,7 @@ void CPlayerMap::DoRender()
                 CVector2D vecSize;
                 float     fX = (*areaIter)->GetSize().fX;
                 float     fY = (*areaIter)->GetSize().fY;
-                float     fRatio = 6000.0f / m_fMapSize;
+                float     fRatio = MAP_WORLD_SIZE / m_fMapSize;
 
                 // Calculate the size of the area
                 vecSize.fX = static_cast<float>(fX / fRatio);
@@ -582,9 +597,9 @@ bool CPlayerMap::CalculateEntityOnScreenPosition(CClientEntity* pEntity, CVector
         pEntity->GetPosition(vecPosition);
 
         // Adjust to the map variables and create the map ratio
-        float fX = vecPosition.fX + 3000.0f;
-        float fY = vecPosition.fY + 3000.0f;
-        float fRatio = 6000.0f / m_fMapSize;
+        float fX = vecPosition.fX - MAP_WORLD_LEFT;
+        float fY = vecPosition.fY - MAP_WORLD_BOTTOM;
+        float fRatio = MAP_WORLD_SIZE / m_fMapSize;
 
         // Calculate the screen position for the marker
         vecLocalPos.fX = static_cast<float>(m_iMapMinX) + (fX / fRatio);
@@ -606,9 +621,9 @@ bool CPlayerMap::CalculateEntityOnScreenPosition(CClientEntity* pEntity, CVector
 bool CPlayerMap::CalculateEntityOnScreenPosition(CVector vecPosition, CVector2D& vecLocalPos)
 {
     // Adjust to the map variables and create the map ratio
-    float fX = vecPosition.fX + 3000.0f;
-    float fY = vecPosition.fY + 3000.0f;
-    float fRatio = 6000.0f / m_fMapSize;
+    float fX = vecPosition.fX - MAP_WORLD_LEFT;
+    float fY = vecPosition.fY - MAP_WORLD_BOTTOM;
+    float fRatio = MAP_WORLD_SIZE / m_fMapSize;
 
     // Calculate the screen position for the marker
     vecLocalPos.fX = static_cast<float>(m_iMapMinX) + (fX / fRatio);
@@ -642,9 +657,9 @@ void CPlayerMap::SetupMapVariables()
             pLocalPlayer->GetPosition(vec);
 
         // Calculate the maps min and max vector positions putting the local player in the middle of the map
-        m_iMapMinX = static_cast<int>(iMiddleX - (iMiddleY * m_fZoom) - ((vec.fX * m_fMapSize) / 6000.0f));
+        m_iMapMinX = static_cast<int>(iMiddleX - (iMiddleY * m_fZoom) - (((vec.fX - MAP_WORLD_CENTRE_X) * m_fMapSize) / MAP_WORLD_SIZE));
         m_iMapMaxX = static_cast<int>(m_iMapMinX + m_fMapSize);
-        m_iMapMinY = static_cast<int>(iMiddleY - (iMiddleY * m_fZoom) + ((vec.fY * m_fMapSize) / 6000.0f));
+        m_iMapMinY = static_cast<int>(iMiddleY - (iMiddleY * m_fZoom) + (((vec.fY - MAP_WORLD_CENTRE_Y) * m_fMapSize) / MAP_WORLD_SIZE));
         m_iMapMaxY = static_cast<int>(m_iMapMinY + m_fMapSize);
 
         // If we are moving the map too far then stop centering the local player blip
@@ -673,10 +688,12 @@ void CPlayerMap::SetupMapVariables()
     // If we are in free roam mode or not zoomed in
     else
     {
-        // Set the maps min and max vector positions relative to the movement selected
-        m_iMapMinX = static_cast<int>(iMiddleX - (iMiddleY * m_fZoom) - ((m_iHorizontalMovement * m_fMapSize) / 6000.0f));
+        // Set the maps min and max vector positions relative to the movement selected (the whole map is always in the middle)
+        const float fMovementX = m_fZoom > 1 ? m_iHorizontalMovement - MAP_WORLD_CENTRE_X : 0.0f;
+        const float fMovementY = m_fZoom > 1 ? m_iVerticalMovement - MAP_WORLD_CENTRE_Y : 0.0f;
+        m_iMapMinX = static_cast<int>(iMiddleX - (iMiddleY * m_fZoom) - ((fMovementX * m_fMapSize) / MAP_WORLD_SIZE));
         m_iMapMaxX = static_cast<int>(m_iMapMinX + m_fMapSize);
-        m_iMapMinY = static_cast<int>(iMiddleY - (iMiddleY * m_fZoom) + ((m_iVerticalMovement * m_fMapSize) / 6000.0f));
+        m_iMapMinY = static_cast<int>(iMiddleY - (iMiddleY * m_fZoom) + ((fMovementY * m_fMapSize) / MAP_WORLD_SIZE));
         m_iMapMaxY = static_cast<int>(m_iMapMinY + m_fMapSize);
 
         // If we are zoomed in
@@ -862,11 +879,13 @@ bool CPlayerMap::GetBoundingBox(CVector& vecMin, CVector& vecMax)
     // If our map image exists (Values are not calculated unless map is showing)
     if (IsPlayerMapShowing())
     {
-        vecMin.fX = static_cast<float>(m_iMapMinX);
-        vecMin.fY = static_cast<float>(m_iMapMinY);
+        // Scripts expect the place of the whole world (-3000 to 3000) on the screen
+        const float fScale = m_fMapSize / MAP_WORLD_SIZE;
+        vecMin.fX = m_iMapMinX + (-3000.0f - MAP_WORLD_LEFT) * fScale;
+        vecMax.fX = vecMin.fX + 6000.0f * fScale;
 
-        vecMax.fX = static_cast<float>(m_iMapMaxX);
-        vecMax.fY = static_cast<float>(m_iMapMaxY);
+        vecMax.fY = m_iMapMaxY - (-3000.0f - MAP_WORLD_BOTTOM) * fScale;
+        vecMin.fY = vecMax.fY - 6000.0f * fScale;
 
         return true;
     }
@@ -1115,14 +1134,14 @@ void CPlayerMap::PortlandZoomAt(float fScreenX, float fScreenY, bool bIn)
     if (bIn ? m_fZoom > 4 : m_fZoom <= 1)
         return;
 
-    const float fWorldX = (fScreenX - m_iMapMinX) * 6000.0f / m_fMapSize - 3000.0f;
-    const float fWorldY = (m_iMapMaxY - fScreenY) * 6000.0f / m_fMapSize - 3000.0f;
+    const float fWorldX = (fScreenX - m_iMapMinX) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_LEFT;
+    const float fWorldY = (m_iMapMaxY - fScreenY) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_BOTTOM;
     const float fMiddleX = m_uiWidth / 2.0f;
     const float fMiddleY = m_uiHeight / 2.0f;
 
     m_fZoom = bIn ? m_fZoom * 2 : m_fZoom / 2;
     const float fNewSize = m_uiHeight * m_fZoom;
-    PortlandCentreOn(fWorldX - (fScreenX - fMiddleX) * 6000.0f / fNewSize, fWorldY + (fScreenY - fMiddleY) * 6000.0f / fNewSize);
+    PortlandCentreOn(fWorldX - (fScreenX - fMiddleX) * MAP_WORLD_SIZE / fNewSize, fWorldY + (fScreenY - fMiddleY) * MAP_WORLD_SIZE / fNewSize);
 }
 
 // Legend row click: nearest place of that type first, the next nearest on the next click
@@ -1320,12 +1339,13 @@ void CPlayerMap::PortlandStep(int iDirX, int iDirY)
         return;  // the whole map is on screen, nothing to move
     const float fMiddleX = m_uiWidth / 2.0f;
     const float fMiddleY = m_uiHeight / 2.0f;
-    const float fWorldX = (fMiddleX - m_iMapMinX) * 6000.0f / m_fMapSize - 3000.0f;
-    const float fWorldY = (m_iMapMaxY - fMiddleY) * 6000.0f / m_fMapSize - 3000.0f;
-    const float fStep = 6000.0f / m_fZoom / 6;  // a sixth of what is on screen
+    const float fWorldX = (fMiddleX - m_iMapMinX) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_LEFT;
+    const float fWorldY = (m_iMapMaxY - fMiddleY) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_BOTTOM;
+    const float fStep = MAP_WORLD_SIZE / m_fZoom / 6;  // a sixth of what is on screen
     PortlandCentreOn(fWorldX + iDirX * fStep, fWorldY + iDirY * fStep);
     // Keep it inside the map so the next press the other way responds at once
-    PortlandCentreOn((fMiddleX - m_iMapMinX) * 6000.0f / m_fMapSize - 3000.0f, (m_iMapMaxY - fMiddleY) * 6000.0f / m_fMapSize - 3000.0f);
+    PortlandCentreOn((fMiddleX - m_iMapMinX) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_LEFT,
+                     (m_iMapMaxY - fMiddleY) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_BOTTOM);
 }
 
 // Numpad + / -: zoom at the middle of the screen (the first zoom in goes to where you are)
@@ -1338,12 +1358,14 @@ void CPlayerMap::PortlandZoomKey(bool bIn)
             pLocalPlayer->GetPosition(vecLocal);
         m_fZoom = 2;
         PortlandCentreOn(vecLocal.fX, vecLocal.fY);
-        PortlandCentreOn((m_uiWidth / 2.0f - m_iMapMinX) * 6000.0f / m_fMapSize - 3000.0f, (m_iMapMaxY - m_uiHeight / 2.0f) * 6000.0f / m_fMapSize - 3000.0f);
+        PortlandCentreOn((m_uiWidth / 2.0f - m_iMapMinX) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_LEFT,
+                         (m_iMapMaxY - m_uiHeight / 2.0f) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_BOTTOM);
         return;
     }
     PortlandZoomAt(m_uiWidth / 2.0f, m_uiHeight / 2.0f, bIn);
     if (m_fZoom > 1)
-        PortlandCentreOn((m_uiWidth / 2.0f - m_iMapMinX) * 6000.0f / m_fMapSize - 3000.0f, (m_iMapMaxY - m_uiHeight / 2.0f) * 6000.0f / m_fMapSize - 3000.0f);
+        PortlandCentreOn((m_uiWidth / 2.0f - m_iMapMinX) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_LEFT,
+                         (m_iMapMaxY - m_uiHeight / 2.0f) * MAP_WORLD_SIZE / m_fMapSize + MAP_WORLD_BOTTOM);
 }
 
 // Blurred game behind the map: a small copy of the screen drawn big a few times with small offsets
