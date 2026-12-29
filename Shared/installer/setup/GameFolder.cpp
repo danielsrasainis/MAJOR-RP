@@ -295,6 +295,84 @@ namespace
 
     constexpr const wchar_t* LINKS[] = {L"audio", L"anim", L"movies", L"text"};
 
+    // cars.bin: the files named in gta3_cars.txt, from the work folder's gta3.img
+    void SaveCars(const std::wstring& strModels, const std::wstring& strTarget)
+    {
+        std::set<std::string> names;
+        for (const std::string& strLine : LoadLines(strModels + L"\\gta3_cars.txt"))
+            if (std::count(strLine.begin(), strLine.end(), '|') == 2)
+                names.insert(Lower(Trim(strLine.substr(0, strLine.find('|')))));
+
+        const std::wstring strArchive = strModels + L"\\gta3.img";
+        HANDLE hFile = CreateFileW(strArchive.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (hFile == INVALID_HANDLE_VALUE)
+            throw SError(L"This file can't be read:\n" + strArchive);
+        const auto read = [&](uint64_t ullOffset, void* pData, uint32_t uiSize)
+        {
+            LARGE_INTEGER offset;
+            offset.QuadPart = static_cast<LONGLONG>(ullOffset);
+            DWORD dwDone = 0;
+            return SetFilePointerEx(hFile, offset, nullptr, FILE_BEGIN) && ReadFile(hFile, pData, uiSize, &dwDone, nullptr) && dwDone == uiSize;
+        };
+        char                          magic[4];
+        uint32_t                      uiCount = 0;
+        std::vector<CArchive::SEntry> entries;
+        bool bOk = read(0, magic, 4) && memcmp(magic, "VER2", 4) == 0 && read(4, &uiCount, 4) && uiCount <= 100000;
+        if (bOk)
+        {
+            entries.resize(uiCount);
+            bOk = read(8, entries.data(), static_cast<uint32_t>(uiCount * sizeof(CArchive::SEntry)));
+        }
+        std::string strCars;
+        for (size_t i = 0; bOk && i < entries.size(); i++)
+        {
+            const CArchive::SEntry& entry = entries[i];
+            if (!names.erase(Lower(entry.GetName())))
+                continue;
+            const uint32_t uiSize = entry.usSectors * SECTOR;
+            const size_t   uiPos = strCars.size();
+            strCars.resize(uiPos + 28 + uiSize);
+            memcpy(&strCars[uiPos], entry.name, 24);
+            memcpy(&strCars[uiPos + 24], &uiSize, 4);
+            bOk = read(static_cast<uint64_t>(entry.uiSector) * SECTOR, &strCars[uiPos + 28], uiSize);
+        }
+        CloseHandle(hFile);
+        if (!bOk || !names.empty())
+            throw SError(L"The cars can't be read from\n" + strArchive);
+        SaveFile(strTarget, strCars);
+    }
+
+    struct SMapFile
+    {
+        const wchar_t* szFrom;  // in the work folder
+        const wchar_t* szTo;    // in the new installation
+    };
+    constexpr SMapFile MAP_FILES[] = {
+        {L"\\game\\models\\portland\\lc.img", L"\\game\\models\\portland\\lc.img"},
+        {L"\\game\\data\\maps\\portland\\lc.ide", L"\\map\\lc.ide"},
+        {L"\\game\\data\\water.dat", L"\\map\\water.dat"},
+        {L"\\game\\data\\Paths\\tracks.dat", L"\\map\\tracks.dat"},
+        {L"\\map\\sa_ids_replaced.txt", L"\\map\\sa_ids_replaced.txt"},
+        {L"\\MTA\\cgui\\images\\liberty.png", L"\\MTA\\cgui\\images\\liberty.png"},
+    };
+
+    void CopyMapFiles(const std::wstring& strWork, const std::wstring& strFolder, const std::function<bool(uint64_t, const wchar_t*)>& onProgress)
+    {
+        for (const wchar_t* szFolder : {L"\\game", L"\\game\\models", L"\\game\\models\\portland", L"\\map", L"\\MTA", L"\\MTA\\cgui", L"\\MTA\\cgui\\images"})
+            CreateDirectoryW((strFolder + szFolder).c_str(), nullptr);
+        onProgress(0, L"Copying the newest map");
+        CCopier copier(onProgress);
+        for (const SMapFile& file : MAP_FILES)
+            copier.File(strWork + file.szFrom, strFolder + file.szTo);
+        const auto part = [](int i) { return L"\\lc_" + std::to_wstring(i) + L".ipl"; };
+        int        i = 1;
+        for (; Exists(strWork + L"\\game\\data\\maps\\portland" + part(i)); i++)
+            copier.File(strWork + L"\\game\\data\\maps\\portland" + part(i), strFolder + L"\\map" + part(i));
+        for (; DeleteFileW((strFolder + L"\\map" + part(i)).c_str()); i++)
+            ;  // from an older map with more parts
+        SaveCars(strWork + L"\\game\\models", strFolder + L"\\map\\cars.bin");
+    }
+
     void BuildFolder(const std::wstring& strGta, const std::wstring& strOut, const std::wstring& strMap,
                      const std::function<bool(uint64_t, const wchar_t*)>& onProgress)
     {
@@ -487,6 +565,37 @@ std::wstring GameFolder::Build(const std::wstring& strGta, const std::wstring& s
     try
     {
         BuildFolder(strGta, strOut, strMap, onProgress);
+    }
+    catch (const SError& error)
+    {
+        return error.strMessage;
+    }
+    catch (const std::exception&)
+    {
+        return L"There is not enough free memory.";
+    }
+    return {};
+}
+
+uint64_t GameFolder::GetMapSize(const std::wstring& strWork)
+{
+    uint64_t ullSize = 0;
+    for (const SMapFile& file : MAP_FILES)
+    {
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        if (!GetFileAttributesExW((strWork + file.szFrom).c_str(), GetFileExInfoStandard, &data))
+            return 0;  // not a complete work folder
+        ullSize += (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+    }
+    return ullSize;
+}
+
+std::wstring GameFolder::CopyMap(const std::wstring& strWork, const std::wstring& strFolder,
+                                 const std::function<bool(uint64_t, const wchar_t*)>& onProgress)
+{
+    try
+    {
+        CopyMapFiles(strWork, strFolder, onProgress);
     }
     catch (const SError& error)
     {

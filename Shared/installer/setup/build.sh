@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds Setup.exe, Maker.exe and the kit for Danex on Linux (mingw-w64, posix threads).
-# Usage: build.sh <folder "C" of the 7-Zip source code 24.09> <output folder>
+# Usage: build.sh <output folder>
 set -e
-S=$(cd "$(dirname "$0")" && pwd); C=$(cd "$1" && pwd); mkdir -p "$2"; O=$(cd "$2" && pwd)
+S=$(cd "$(dirname "$0")" && pwd); C=$S/lzma; mkdir -p "$1"; O=$(cd "$1" && pwd)
 for a in i686 x86_64; do for f in LzmaDec LzmaEnc LzFind LzFindOpt Alloc CpuArch; do
     $a-w64-mingw32-gcc-posix -O2 -DZ7_ST -c "$C/$f.c" -o "$O/$a-$f.o"
 done; done

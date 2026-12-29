@@ -24,6 +24,11 @@ namespace GameFolder
     std::wstring Build(const std::wstring& strGta, const std::wstring& strOut, const std::wstring& strMap,
                        const std::function<bool(uint64_t, const wchar_t*)>& onProgress);
 
+    // Takes the newest map and cars from Danex's work folder (only read) into a new installation, for installers without a map.
+    // strFolder is the install folder; afterwards everything is where Build expects it.
+    uint64_t     GetMapSize(const std::wstring& strWork);
+    std::wstring CopyMap(const std::wstring& strWork, const std::wstring& strFolder, const std::function<bool(uint64_t, const wchar_t*)>& onProgress);
+
     // Removes only the links to the player's game, never the files behind them
     void RemoveLinks(const std::wstring& strOut);
 }  // namespace GameFolder

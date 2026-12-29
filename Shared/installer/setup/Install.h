@@ -38,6 +38,18 @@ namespace Install
     bool IsWorkFolder(const std::wstring& strFolder);  // Danex's own folder with the newest map. Never touch it
     bool HasGta(const std::wstring& strFolder);
 
+    // Where the map comes from. The public installer has only the client: on Danex's computer it takes the newest map from
+    // his work folder; where a map is installed already, that one stays
+    enum class EMap
+    {
+        INSIDE,
+        WORK_FOLDER,
+        INSTALLED,
+        MISSING,
+    };
+    EMap         GetMap(const Payload::CReader& payload, const std::wstring& strFolder);
+    std::wstring FindWorkFolder();
+
     // Bytes the installation needs on the disk, and how many are free there
     uint64_t GetNeededSpace(const Payload::CReader& payload, const SChoice& choice);
     uint64_t GetFreeDiskSpace(const std::wstring& strFolder);

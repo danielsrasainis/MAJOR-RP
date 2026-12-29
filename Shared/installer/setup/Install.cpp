@@ -193,6 +193,10 @@ namespace
         L"Uninstall MAJOR RP.exe",
         L"MAJOR RP.exe",
         L"MTA\\netc_d.dll",
+        L"MTA\\bootstrap.exe",
+        L"MTA\\bootstrapc.exe",
+        L"MTA\\d3dcompiler_47.maetro.dll",
+        L"MTA\\cgui\\images\\serverbrowser\\shield.png",
         L"MTA\\cgui\\images\\chat.png",
         L"MTA\\cgui\\images\\chatinput.png",
         L"MTA\\cgui\\images\\background.jpg",
@@ -308,6 +312,26 @@ bool Install::HasGta(const std::wstring& strFolder)
     return !strFolder.empty() && Exists(strFolder + L"\\gta_sa.exe") && Exists(strFolder + L"\\models\\gta3.img") && !Exists(strFolder + L"\\portland_game.txt");
 }
 
+std::wstring Install::FindWorkFolder()
+{
+    const std::wstring strGame = ReadRegistry(HKEY_LOCAL_MACHINE, KEY_COMMON, VALUE_GTA);
+    for (const std::wstring& strPlace : {ReadRegistry(HKEY_LOCAL_MACHINE, KEY_COMMON, VALUE_WORK_FOLDER), ReadRegistry(HKEY_LOCAL_MACHINE, KEY_VERSION, VALUE_LOCATION),
+                                         strGame.substr(0, std::min(strGame.rfind(L'\\'), strGame.size())), std::wstring(L"D:\\Games\\Portland RP")})
+        if (!strPlace.empty() && IsWorkFolder(strPlace) && GameFolder::GetMapSize(strPlace))
+            return strPlace;
+    return {};
+}
+
+Install::EMap Install::GetMap(const Payload::CReader& payload, const std::wstring& strFolder)
+{
+    for (const Payload::SFile& file : payload.GetFiles())
+        if (file.strPath == L"game\\models\\portland\\lc.img")
+            return EMap::INSIDE;
+    if (!FindWorkFolder().empty())
+        return EMap::WORK_FOLDER;
+    return Exists(strFolder + L"\\game\\models\\portland\\lc.img") && Exists(strFolder + L"\\game\\portland_game.txt") ? EMap::INSTALLED : EMap::MISSING;
+}
+
 std::wstring Install::FindInstallFolder()
 {
     const std::wstring strDefault = GetProgramFiles() + L"\\Portland RP";
@@ -385,7 +409,8 @@ uint64_t Install::GetNeededSpace(const Payload::CReader& payload, const SChoice&
     // An update replaces the files that are there already
     if (Exists(choice.strFolder + L"\\game\\models\\portland\\lc.img"))
         return 1024ull * 1024 * 1024;
-    return payload.GetTotalSize() + (HasGta(choice.strGta) ? GameFolder::GetCopySize(choice.strGta) : 0) + 200ull * 1024 * 1024;
+    const uint64_t ullMap = GetMap(payload, choice.strFolder) == EMap::WORK_FOLDER ? GameFolder::GetMapSize(FindWorkFolder()) : 0;
+    return payload.GetTotalSize() + ullMap + (HasGta(choice.strGta) ? GameFolder::GetCopySize(choice.strGta) : 0) + 200ull * 1024 * 1024;
 }
 
 std::wstring Install::Run(Payload::CReader& payload, const SChoice& choice, SProgress& progress)
@@ -395,6 +420,11 @@ std::wstring Install::Run(Payload::CReader& payload, const SChoice& choice, SPro
         return L"This is the work folder with the newest map. Please choose another folder.";
     if (!HasGta(choice.strGta))
         return L"GTA San Andreas was not found.";
+
+    const EMap         map = GetMap(payload, strFolder);
+    const std::wstring strWork = map == EMap::WORK_FOLDER ? FindWorkFolder() : L"";
+    if (map == EMap::MISSING)
+        return L"This installer is only for the client, there is no map in it.";
 
     progress.szStep = L"Getting ready";
     for (const wchar_t* szFile : GAME_FILES)
@@ -413,7 +443,8 @@ std::wstring Install::Run(Payload::CReader& payload, const SChoice& choice, SPro
     };
     if (!MakeFolder(strFolder))
         return L"This folder can't be created:\n" + strFolder;
-    GameFolder::RemoveLinks(strFolder + L"\\game");
+    if (map != EMap::INSTALLED)
+        GameFolder::RemoveLinks(strFolder + L"\\game");
     DeleteFolder(strFolder + L"\\MTA\\cef\\locales");
     // The game writes settings, logs and downloaded files into its own folder, so every user must be allowed to.
     // New files get this from the folder.
@@ -421,7 +452,8 @@ std::wstring Install::Run(Payload::CReader& payload, const SChoice& choice, SPro
 
     // 1. Everything in this .exe
     const uint64_t ullUnpack = payload.GetTotalSize();
-    const uint64_t ullAll = ullUnpack + GameFolder::GetCopySize(choice.strGta);
+    const uint64_t ullMap = strWork.empty() ? 0 : GameFolder::GetMapSize(strWork);
+    const uint64_t ullAll = ullUnpack + ullMap + (map == EMap::INSTALLED ? 0 : GameFolder::GetCopySize(choice.strGta));
     const auto     show = [&](uint64_t ullDone) { progress.iPermille = static_cast<int>(ullDone * 990 / std::max<uint64_t>(ullAll, 1)); };
     std::wstring   strError = payload.Extract(strFolder,
                                               [&](uint64_t ullDone, const std::wstring& strFile)
@@ -435,14 +467,20 @@ std::wstring Install::Run(Payload::CReader& payload, const SChoice& choice, SPro
 
     // 2. The Liberty City game folder
     progress.szStep = L"Getting ready to copy";
-    strError = GameFolder::Build(choice.strGta, strFolder + L"\\game", strFolder + L"\\map",
-                                 [&](uint64_t ullDone, const wchar_t* szStep)
-                                 {
-                                     if (szStep)
-                                         progress.szStep = szStep;
-                                     show(ullUnpack + ullDone);
-                                     return !progress.bCancel;
-                                 });
+    const auto copied = [&](uint64_t ullBefore)
+    {
+        return [&, ullBefore](uint64_t ullDone, const wchar_t* szStep)
+        {
+            if (szStep)
+                progress.szStep = szStep;
+            show(ullBefore + ullDone);
+            return !progress.bCancel;
+        };
+    };
+    if (!strWork.empty())
+        strError = GameFolder::CopyMap(strWork, strFolder, copied(ullUnpack));
+    if (strError.empty() && map != EMap::INSTALLED)
+        strError = GameFolder::Build(choice.strGta, strFolder + L"\\game", strFolder + L"\\map", copied(ullUnpack + ullMap));
     if (!strError.empty())
         return undo(strError);
     DeleteOne(strFolder + L"\\map\\cars.bin");

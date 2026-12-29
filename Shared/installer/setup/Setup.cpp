@@ -584,11 +584,15 @@ namespace
         const uint64_t ullNeeded = Install::GetNeededSpace(m_payload, m_choice);
         const uint64_t ullFree = Install::GetFreeDiskSpace(m_choice.strFolder);
         char           szSpace[128];
-        snprintf(szSpace, sizeof(szSpace), "Needs %.1f GB, %.1f GB free", ullNeeded / 1073741824.0, ullFree / 1073741824.0);
+        const Install::EMap map = Install::GetMap(m_payload, m_choice.strFolder);
+        snprintf(szSpace, sizeof(szSpace), "Needs %.1f GB, %.1f GB free%s", ullNeeded / 1073741824.0, ullFree / 1073741824.0,
+                 map == Install::EMap::WORK_FOLDER ? ". The newest map comes from your work folder" : map == Install::EMap::INSTALLED ? ". The map stays as it is" : "");
         m_strSpace = szSpace;
         m_strProblem.clear();
         if (Install::IsWorkFolder(m_choice.strFolder))
             m_strProblem = "This is the work folder with the newest map. Choose another one.";
+        else if (map == Install::EMap::MISSING)
+            m_strProblem = "This installer is only for the client, there is no map in it.";
         else if (m_choice.strGta.empty())
             m_strProblem = "Portland RP needs GTA San Andreas on this computer.";
         else if (!Install::HasGta(m_choice.strGta))

@@ -74,12 +74,28 @@ jobs:
           path: InstallFiles/
           retention-days: 7
 
-  # The newest client for Danex's tools (MAKE_INSTALLER.bat, UPDATE_CLIENT.bat): always at the same address, no login needed.
-  # Only the client, never the map.
-  publish:
-    needs: windows
+  # The program part of the installer (its own window, no NSIS)
+  setup:
     if: github.ref == 'refs/heads/portland-rp'
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq g++-mingw-w64-i686-posix g++-mingw-w64-x86-64-posix
+          bash Shared/installer/setup/build.sh "$RUNNER_TEMP/setup"
+          mkdir tools && cp "$RUNNER_TEMP"/setup/{Setup,Maker}.exe tools/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: setup-tools
+          path: tools/
+          retention-days: 7
+
+  # Danex's test installer, always at the same address, no login needed. Only the client, never the map:
+  # on his computer the installer takes the newest map from his work folder.
+  publish:
+    needs: [windows, setup]
+    runs-on: windows-latest
     permissions:
       contents: write
     steps:
@@ -87,18 +103,35 @@ jobs:
         with:
           name: PortlandRP-win32
           path: client
+      - uses: actions/download-artifact@v7
+        with:
+          name: setup-tools
+          path: tools
 
-      - name: Put the client into the release client-latest
+      - name: Put the installer together
+        shell: pwsh
+        run: |
+          foreach ($f in 'Launcher.exe', 'MTA/core.dll', 'mods/deathmatch/client.dll') { if (-not (Test-Path "client/$f")) { throw "Missing: $f" } }
+          Remove-Item client/server, client/tests -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem client -Recurse -File | Where-Object { $_.Name -match '_d\.dll$|\.pdb$|\.lib$|^tests?.*\.exe$' } | Remove-Item -Force
+          # Private map files must never get in here
+          $private = Get-ChildItem client -Recurse -File | Where-Object { $_.Name -match '^lc.*\.(img|ide|ipl)$|^liberty\.png$|^cars\.bin$' }
+          if ($private) { throw "Private files: $private" }
+          $root = (Resolve-Path client).Path
+          $list = Get-ChildItem client -Recurse -File | ForEach-Object { "$($_.FullName)|$($_.FullName.Substring($root.Length + 1))" }
+          [IO.File]::WriteAllLines("$PWD/list.txt", [string[]]$list, [Text.Encoding]::Unicode)
+          & tools/Maker.exe tools/Setup.exe PortlandRP_installer.exe list.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Maker failed' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($root, "$PWD/PortlandRP-win32.zip")
+          "$env:GITHUB_SHA`n$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm'))" | Set-Content version.txt
+          Get-ChildItem *.exe, *.zip | Format-Table Name, Length
+
+      - name: Publish it
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          test -f client/Launcher.exe && test -f client/MTA/core.dll
-          # These would mean that private map files got in by mistake
-          if find client \( -iname 'lc.img' -o -iname 'lc.ide' -o -iname 'lc*.ipl' -o -iname 'liberty.png' \) | grep .; then exit 1; fi
-          rm -rf client/server client/tests
-          (cd client && zip -qr ../PortlandRP-win32.zip .)
-          printf '%s\n%s\n' "$GITHUB_SHA" "$(date -u +'%Y-%m-%d %H:%M')" > version.txt
-          gh release view client-latest > /dev/null 2>&1 || gh release create client-latest --title "Newest client" --notes "Portland RP client without the map. Used by the tools of the project." --target "$GITHUB_SHA"
-          gh release upload client-latest PortlandRP-win32.zip version.txt --clobber
+          gh release view client-latest > /dev/null 2>&1 || gh release create client-latest --title "Portland RP: newest test installer" --notes "PortlandRP_installer.exe = newest client. The map is not in it." --target "$GITHUB_SHA"
+          gh release upload client-latest PortlandRP_installer.exe PortlandRP-win32.zip version.txt --clobber
