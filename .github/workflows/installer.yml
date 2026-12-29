@@ -1,0 +1,48 @@
+# One finished Portland RP installer: the newest client (release "client-latest" here) + the map and cars, which stay in the
+# private repository MAJOR-RP-Client. The result goes there too (release "installer"). Nothing with the map is ever kept here:
+# no artifacts, no releases.
+name: Installer
+on:
+  workflow_call:
+    secrets:
+      CLIENT_TOKEN:
+        required: true
+  push:
+    branches: [portland-rp]
+    paths: ['.github/workflows/installer.yml', 'Shared/installer/setup/package.py']
+concurrency:
+  group: portland-installer
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Newest client
+        run: |
+          url=https://github.com/danielsrasainis/MAJOR-RP/releases/download/client-latest
+          for f in PortlandRP-win32.zip Setup.exe package.py version.txt; do curl -fsSL --retry 3 -o "$f" "$url/$f"; done
+          cat version.txt
+          unzip -q PortlandRP-win32.zip -d client && rm PortlandRP-win32.zip
+      - name: Map and cars
+        env:
+          GH_TOKEN: ${{ secrets.CLIENT_TOKEN }}
+          GH_REPO: danielsrasainis/MAJOR-RP-Client
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::The secret CLIENT_TOKEN is missing"; exit 1; }
+          mkdir source && gh release download client-build --dir source --pattern 'PortlandRP_installer_*.exe'
+          python3 package.py extract "$(ls source/*.exe | sort | tail -1)" map map
+          rm -rf source
+          for f in game/models/portland/lc.img map/lc.ide map/lc_1.ipl map/lc_2.ipl map/lc_3.ipl map/water.dat map/tracks.dat map/sa_ids_replaced.txt map/cars.bin MTA/cgui/images/liberty.png; do test -s "map/$f" || { echo "Missing: $f"; exit 1; }; done
+      - name: Put it together and check it
+        run: |
+          python3 package.py pack Setup.exe PortlandRP_installer.exe client map
+          python3 package.py extract PortlandRP_installer.exe check
+          cp -r map/. client/ && diff -rq client check
+      - name: Into the private repository
+        env:
+          GH_TOKEN: ${{ secrets.CLIENT_TOKEN }}
+          GH_REPO: danielsrasainis/MAJOR-RP-Client
+        run: |
+          gh release view installer > /dev/null 2>&1 || gh release create installer --title "Portland RP installer" --notes "Download PortlandRP_installer.exe, run it, INSTALL, PLAY."
+          gh release upload installer PortlandRP_installer.exe version.txt --clobber

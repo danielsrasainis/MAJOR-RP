@@ -128,3 +128,12 @@ jobs:
           gh release view client-latest > /dev/null 2>&1 || gh release create client-latest --title "Portland RP: newest client" --notes "Built after every change. The map is not in it." --target "$GITHUB_SHA"
           gh release upload client-latest PortlandRP-win32.zip Setup.exe package.py version.txt --clobber
           ls -l *.zip *.exe
+
+  # Client + map = one finished installer, kept in the private repository
+  installer:
+    needs: publish
+    uses: ./.github/workflows/installer.yml
+    permissions:
+      contents: read
+    secrets:
+      CLIENT_TOKEN: ${{ secrets.CLIENT_TOKEN }}
