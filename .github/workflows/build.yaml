@@ -73,3 +73,32 @@ jobs:
           name: PortlandRP-${{ matrix.platform }}
           path: InstallFiles/
           retention-days: 7
+
+  # The newest client for Danex's tools (MAKE_INSTALLER.bat, UPDATE_CLIENT.bat): always at the same address, no login needed.
+  # Only the client, never the map.
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/portland-rp'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: PortlandRP-win32
+          path: client
+
+      - name: Put the client into the release client-latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test -f client/Launcher.exe && test -f client/MTA/core.dll
+          # These would mean that private map files got in by mistake
+          if find client \( -iname 'lc.img' -o -iname 'lc.ide' -o -iname 'lc*.ipl' -o -iname 'liberty.png' \) | grep .; then exit 1; fi
+          rm -rf client/server client/tests
+          (cd client && zip -qr ../PortlandRP-win32.zip .)
+          printf '%s\n%s\n' "$GITHUB_SHA" "$(date -u +'%Y-%m-%d %H:%M')" > version.txt
+          gh release view client-latest > /dev/null 2>&1 || gh release create client-latest --title "Newest client" --notes "Portland RP client without the map. Used by the tools of the project." --target "$GITHUB_SHA"
+          gh release upload client-latest PortlandRP-win32.zip version.txt --clobber

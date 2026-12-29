@@ -4,7 +4,8 @@ param(
     [string]$Root = '',        # D:\Games\Portland RP
     [string]$Downloads = '',
     [string]$OutDir = '',
-    [string]$Maker = ''
+    [string]$Maker = '',
+    [string]$Url = 'https://github.com/danielsrasainis/MAJOR-RP/releases/download/client-latest'
 )
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -38,23 +39,25 @@ try {
     Info ('karte: lc.img {0:N0} MB, {1}' -f ((Get-Item (Join-Path $game 'models\portland\lc.img')).Length / 1MB), (Get-Item (Join-Path $city 'lc.ide')).LastWriteTime)
 
     # 2. Jaunākais klients no GitHub (tīrs, bez taviem iestatījumiem un logiem)
-    Step '2/4  Meklēju PortlandRP-win32.zip mapē Downloads...'
-    if (-not $Downloads) {
-        $Downloads = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'
-        if ($Downloads) { $Downloads = [Environment]::ExpandEnvironmentVariables($Downloads) } else { $Downloads = Join-Path $env:USERPROFILE 'Downloads' }
+    Step '2/4  Lejupielādēju jaunāko klientu no GitHub...'
+    New-Item -ItemType Directory -Force $temp | Out-Null
+    $zipFile = Join-Path $temp 'PortlandRP-win32.zip'
+    if ($Downloads) { Copy-Item (Join-Path $Downloads 'PortlandRP-win32.zip') $zipFile }   # tikai testam
+    else {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $web = New-Object Net.WebClient
+            $info = $web.DownloadString("$Url/version.txt").Trim() -split "`n"
+            Info "klients no $($info[-1].Trim()) UTC, ap 200 MB, uzgaidi..."
+            $web.DownloadFile("$Url/PortlandRP-win32.zip", $zipFile)
+        } catch { throw "Neizdevās lejupielādēt klientu. Pārbaudi internetu un palaid vēlreiz. ($($_.Exception.Message))" }
     }
-    $zip = Get-ChildItem $Downloads -Filter 'PortlandRP-win32*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (-not $zip) { throw "Mapē $Downloads nav PortlandRP-win32.zip. Lejupielādē to vēlreiz no GitHub un palaid šo atkal." }
-    Info "$($zip.Name), $($zip.LastWriteTime)"
+    $zip = Get-Item $zipFile
+    Info ('{0:N0} MB' -f ($zip.Length / 1MB))
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $client = Join-Path $temp 'client'
     [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $client)
     if (-not (Test-Path (Join-Path $client 'Launcher.exe'))) { throw "$($zip.Name) nav klienta zip (tajā nav Launcher.exe)." }
-    $a = Join-Path $client 'MTA\core.dll'; $b = Join-Path $Root 'MTA\core.dll'
-    if ((Test-Path $a) -and (Test-Path $b) -and (Get-FileHash $a).Hash -ne (Get-FileHash $b).Hash) {
-        Write-Host '  UZMANĪBU: šis zip nav tas pats klients, kas tev tagad ir uzlikts. Ja zip ir vecs, aizver šo logu un lejupielādē jauno.' -ForegroundColor Red
-        Start-Sleep 6
-    }
 
     # 3. Mašīnas no gta3.img
     Step '3/4  Izņemu tavas mašīnas no gta3.img...'

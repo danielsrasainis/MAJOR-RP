@@ -14,5 +14,5 @@ i686-w64-mingw32-g++-posix $FLAGS -mwindows -DUNICODE -D_UNICODE -DWINVER=0x0A00
     -lgdiplus -lgdi32 -lwinmm -lole32 -luuid -lshell32 -ladvapi32
 x86_64-w64-mingw32-g++-posix $FLAGS -I"$C" -I"$S" "$S"/{Maker,Payload}.cpp "$O"/x86_64-*.o -o "$O/Maker.exe"
 KIT="$O/kit/PortlandRP_installer_maker"; mkdir -p "$KIT/files"
-cp "$S/maker/MAKE_INSTALLER.bat" "$KIT"; cp "$S/maker/make.ps1" "$O/Maker.exe" "$O/Setup.exe" "$KIT/files"
+cp "$S/maker/"*.bat "$KIT"; cp "$S/maker/make.ps1" "$O/Maker.exe" "$O/Setup.exe" "$KIT/files"
 (cd "$O/kit" && python3 -m zipfile -c "$O/PortlandRP_installer_maker.zip" PortlandRP_installer_maker)
