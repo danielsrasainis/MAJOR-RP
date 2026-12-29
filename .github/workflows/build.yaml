@@ -91,14 +91,18 @@ jobs:
           path: tools/
           retention-days: 7
 
-  # Danex's test installer, always at the same address, no login needed. Only the client, never the map:
-  # on his computer the installer takes the newest map from his work folder.
+  # The newest client, always at the same address, no login needed. Only the client, never the map: the finished
+  # installer is put together in the private repository MAJOR-RP-Client (workflow "Installer"), where the map is.
   publish:
     needs: [windows, setup]
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: Shared/installer/setup
+          path: code
       - uses: actions/download-artifact@v7
         with:
           name: PortlandRP-win32
@@ -107,31 +111,20 @@ jobs:
         with:
           name: setup-tools
           path: tools
-
-      - name: Put the installer together
-        shell: pwsh
-        run: |
-          foreach ($f in 'Launcher.exe', 'MTA/core.dll', 'mods/deathmatch/client.dll') { if (-not (Test-Path "client/$f")) { throw "Missing: $f" } }
-          Remove-Item client/server, client/tests -Recurse -Force -ErrorAction SilentlyContinue
-          Get-ChildItem client -Recurse -File | Where-Object { $_.Name -match '_d\.dll$|\.pdb$|\.lib$|^tests?.*\.exe$' } | Remove-Item -Force
-          # Private map files must never get in here
-          $private = Get-ChildItem client -Recurse -File | Where-Object { $_.Name -match '^lc.*\.(img|ide|ipl)$|^liberty\.png$|^cars\.bin$' }
-          if ($private) { throw "Private files: $private" }
-          $root = (Resolve-Path client).Path
-          $list = Get-ChildItem client -Recurse -File | ForEach-Object { "$($_.FullName)|$($_.FullName.Substring($root.Length + 1))" }
-          [IO.File]::WriteAllLines("$PWD/list.txt", [string[]]$list, [Text.Encoding]::Unicode)
-          & tools/Maker.exe tools/Setup.exe PortlandRP_installer.exe list.txt
-          if ($LASTEXITCODE -ne 0) { throw 'Maker failed' }
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [IO.Compression.ZipFile]::CreateFromDirectory($root, "$PWD/PortlandRP-win32.zip")
-          "$env:GITHUB_SHA`n$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm'))" | Set-Content version.txt
-          Get-ChildItem *.exe, *.zip | Format-Table Name, Length
-
-      - name: Publish it
-        shell: bash
+      - name: Check and publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view client-latest > /dev/null 2>&1 || gh release create client-latest --title "Portland RP: newest test installer" --notes "PortlandRP_installer.exe = newest client. The map is not in it." --target "$GITHUB_SHA"
-          gh release upload client-latest PortlandRP_installer.exe PortlandRP-win32.zip version.txt --clobber
+          for f in Launcher.exe MTA/core.dll mods/deathmatch/client.dll; do test -s "client/$f" || { echo "Missing: $f"; exit 1; }; done
+          rm -rf client/server client/tests
+          find client -type f -regextype posix-extended -iregex '.*(_d\.dll|\.pdb|\.lib|/tests?[^/]*\.exe)' -delete
+          # Private map files must never get in here
+          private=$(find client -type f -regextype posix-extended -iregex '.*/(lc[^/]*\.(img|ide|ipl)|liberty\.png|cars\.bin)')
+          test -z "$private" || { echo "Private files: $private"; exit 1; }
+          (cd client && zip -qr ../PortlandRP-win32.zip .)
+          printf '%s\n%s\n' "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M')" > version.txt
+          cp tools/Setup.exe Setup.exe; cp code/Shared/installer/setup/package.py package.py
+          gh release view client-latest > /dev/null 2>&1 || gh release create client-latest --title "Portland RP: newest client" --notes "Built after every change. The map is not in it." --target "$GITHUB_SHA"
+          gh release upload client-latest PortlandRP-win32.zip Setup.exe package.py version.txt --clobber
+          ls -l *.zip *.exe
